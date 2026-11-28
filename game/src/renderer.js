@@ -1,7 +1,7 @@
-// Raw WebGL 1: no Three.js, no framework, every shader written for this game. The renderer draws
-// a gradient sunset sky, the isle's chunk meshes, a drifting cloud layer, the targeted block's
-// wireframe and blocky debris, and nothing outside game/ is ever fetched.
-import { CHUNK, PALETTE } from './config.js';
+// R2: raw WebGL 1 — no Three.js, no framework, every shader written for this game. The renderer
+// draws the gradient sky (fading to night, and to red on a swarm night), the isle's chunk meshes,
+// a drifting cloud layer, the targeted block's wireframe, blocky debris and the glowing Mites.
+import { CHUNK, NIGHT_PALETTE, PALETTE, SWARM_PALETTE } from './config.js';
 import { buildChunkMesh } from './mesher.js';
 import { buildCloudMesh } from './clouds.js';
 import { makeAtlas } from './textures.js';
@@ -66,6 +66,7 @@ uniform vec3 uHorizon;
 uniform vec3 uVoid;
 uniform vec3 uSun;
 uniform float uTime;
+uniform float uNight;
 void main() {
   vec3 ray = normalize(uForward + uRight * (vNdc.x * uTan * uAspect) + uUp * (vNdc.y * uTan));
   float h = ray.y;
@@ -75,15 +76,16 @@ void main() {
   vec3 col = h > 0.0 ? upper : lower;
 
   float sun = max(dot(ray, uSun), 0.0);
-  col += vec3(1.0, 0.66, 0.4) * pow(sun, 18.0) * 0.5;
-  col += vec3(1.0, 0.9, 0.7) * pow(sun, 700.0) * 0.9;
-  col += vec3(1.0, 0.55, 0.35) * exp(-abs(h) * 22.0) * 0.14;
+  float daylight = 1.0 - uNight * 0.94;
+  col += vec3(1.0, 0.66, 0.4) * pow(sun, 18.0) * 0.5 * daylight;
+  col += vec3(1.0, 0.9, 0.7) * pow(sun, 700.0) * 0.9 * daylight;
+  col += vec3(1.0, 0.55, 0.35) * exp(-abs(h) * 22.0) * 0.14 * daylight;
 
   // A few slow stars high up, so the sunset has depth.
   vec3 cell = floor(ray * 220.0);
   float star = fract(sin(dot(cell, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
   float twinkle = 0.5 + 0.5 * sin(uTime * 1.7 + star * 40.0);
-  col += vec3(0.8, 0.85, 1.0) * step(0.9985, star) * smoothstep(0.25, 0.8, h) * 0.55 * twinkle;
+  col += vec3(0.8, 0.85, 1.0) * step(0.9985, star) * smoothstep(0.2, 0.72, h) * (0.4 + uNight * 0.9) * twinkle;
 
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -153,6 +155,25 @@ function program(gl, vs, fs) {
 }
 
 const CLOUD_TINT = [1.0, 1.0, 1.0];
+
+/** R2: a colour lerp and the sky palette for the current night level (0 day, 1 deep night). */
+function mixColor(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function skyColors(sky) {
+  const night = Math.max(0, Math.min(1, sky?.night ?? 0));
+  const swarm = night * Math.max(0, Math.min(1, sky?.swarm ?? 0));
+  const out = {};
+  for (const key of ['zenith', 'sky', 'horizon', 'void', 'fog']) {
+    const base = PALETTE[key];
+    const dusk = NIGHT_PALETTE[key];
+    const red = SWARM_PALETTE[key];
+    out[key] = mixColor(mixColor(base, dusk, night), red, swarm);
+  }
+  out.night = night;
+  return out;
+}
 const SKY_SUN = (() => {
   const v = [-0.62, 0.11, -0.78];
   const len = Math.hypot(...v);
@@ -196,6 +217,7 @@ export function createRenderer(canvas) {
     voidColor: gl.getUniformLocation(skyProg, 'uVoid'),
     sun: gl.getUniformLocation(skyProg, 'uSun'),
     time: gl.getUniformLocation(skyProg, 'uTime'),
+    night: gl.getUniformLocation(skyProg, 'uNight'),
   };
   const lineLoc = {
     pos: gl.getAttribLocation(lineProg, 'aPos'),
@@ -320,7 +342,7 @@ export function createRenderer(canvas) {
     return { forward, right, up };
   }
 
-  function drawSky(camera, time) {
+  function drawSky(camera, time, colors) {
     const { forward, right, up } = cameraBasis(camera);
     gl.useProgram(skyProg);
     gl.disable(gl.CULL_FACE);
@@ -334,12 +356,13 @@ export function createRenderer(canvas) {
     gl.uniform3fv(skyLoc.up, up);
     gl.uniform1f(skyLoc.tan, Math.tan(camera.fov / 2));
     gl.uniform1f(skyLoc.aspect, width.value / height.value);
-    gl.uniform3fv(skyLoc.zenith, PALETTE.zenith);
-    gl.uniform3fv(skyLoc.sky, PALETTE.sky);
-    gl.uniform3fv(skyLoc.horizon, PALETTE.horizon);
-    gl.uniform3fv(skyLoc.voidColor, PALETTE.void);
+    gl.uniform3fv(skyLoc.zenith, colors.zenith);
+    gl.uniform3fv(skyLoc.sky, colors.sky);
+    gl.uniform3fv(skyLoc.horizon, colors.horizon);
+    gl.uniform3fv(skyLoc.voidColor, colors.void);
     gl.uniform3fv(skyLoc.sun, SKY_SUN);
     gl.uniform1f(skyLoc.time, time);
+    gl.uniform1f(skyLoc.night, colors.night);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true);
   }
@@ -353,7 +376,7 @@ export function createRenderer(canvas) {
     gl.vertexAttribPointer(chunkLoc.shade, 1, gl.FLOAT, false, 24, 20);
   }
 
-  function drawChunks(camera, projector, viewer) {
+  function drawChunks(camera, projector, viewer, colors) {
     gl.useProgram(chunkProg);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
@@ -362,7 +385,7 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(chunkLoc.proj, false, projector);
     gl.uniformMatrix4fv(chunkLoc.view, false, viewer);
     gl.uniform3f(chunkLoc.offset, 0, 0, 0);
-    gl.uniform3fv(chunkLoc.fog, PALETTE.fog);
+    gl.uniform3fv(chunkLoc.fog, colors.fog);
     gl.uniform1f(chunkLoc.fogDensity, 0.0042);
     gl.uniform1f(chunkLoc.alpha, 1);
     gl.uniform3fv(chunkLoc.tint, [1, 1, 1]);
@@ -377,7 +400,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawClouds(camera, projector, viewer, time) {
+  function drawClouds(camera, projector, viewer, time, colors) {
     if (!cloudMesh) return;
     gl.useProgram(chunkProg);
     gl.enable(gl.DEPTH_TEST);
@@ -389,7 +412,11 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(chunkLoc.view, false, viewer);
     gl.uniform3f(chunkLoc.offset, (time * 0.65) % 240, 0, 0);
     gl.uniform1f(chunkLoc.alpha, 0.72);
-    gl.uniform3fv(chunkLoc.tint, CLOUD_TINT);
+    gl.uniform3fv(chunkLoc.tint, [
+      CLOUD_TINT[0] * (0.3 + 0.7 * (1 - colors.night)),
+      CLOUD_TINT[1] * (0.3 + 0.7 * (1 - colors.night)),
+      CLOUD_TINT[2] * (0.32 + 0.68 * (1 - colors.night)),
+    ]);
     gl.bindBuffer(gl.ARRAY_BUFFER, cloudMesh.buffer);
     bindChunkAttribs();
     gl.drawArrays(gl.TRIANGLES, 0, cloudMesh.count);
@@ -427,7 +454,7 @@ export function createRenderer(canvas) {
     gl.drawArrays(gl.LINES, 0, 24);
   }
 
-  function drawParticles(particles, projector, viewer, right, up) {
+  function drawParticles(particles, projector, viewer, right, up, colors) {
     if (!particles || particles.length === 0) return;
     const max = Math.min(particles.length, 220);
     const data = new Float32Array(max * 54);
@@ -465,28 +492,84 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(partLoc.view, false, viewer);
     gl.uniform3fv(partLoc.right, right);
     gl.uniform3fv(partLoc.up, up);
-    gl.uniform3fv(partLoc.fog, PALETTE.fog);
+    gl.uniform3fv(partLoc.fog, colors.fog);
     gl.uniform1f(partLoc.fogDensity, 0.0042);
     gl.drawArrays(gl.TRIANGLES, 0, max * 6);
     gl.depthMask(true);
   }
 
+  /**
+   * R2: Night Mites as glowing embers — a dark outer disc and a bright core each, bobbing over the
+   * surface. Brutes read bigger and redder, so a swarm is legible at a glance.
+   */
+  function drawMites(mites, projector, viewer, right, up, time, colors) {
+    if (!mites || mites.length === 0) return;
+    const max = Math.min(mites.length, 24);
+    const data = new Float32Array(max * 12 * 9);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+    let o = 0;
+    const push = (x, y, z, size, color) => {
+      for (const [cx, cy] of corners) {
+        data[o] = x; data[o + 1] = y; data[o + 2] = z;
+        data[o + 3] = cx; data[o + 4] = cy;
+        data[o + 5] = size;
+        data[o + 6] = color[0]; data[o + 7] = color[1]; data[o + 8] = color[2];
+        o += 9;
+      }
+    };
+    for (let i = 0; i < max; i += 1) {
+      const m = mites[i];
+      const bob = Math.sin(time * 5 + (m.phase ?? i)) * 0.07;
+      const size = m.brute ? 0.62 : 0.4;
+      const y = m.y + (m.brute ? 0.8 : 0.42) + bob;
+      push(m.x, y, m.z, size, m.brute ? [0.62, 0.09, 0.05] : [0.55, 0.16, 0.03]);
+      push(m.x, y, m.z, size * 0.52, m.brute ? [1, 0.36, 0.18] : [1, 0.66, 0.22]);
+      push(m.x, y, m.z, size * 0.24, [1, 0.96, 0.8]);
+    }
+    gl.useProgram(partProg);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER, partBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    const stride = 36;
+    gl.enableVertexAttribArray(partLoc.pos);
+    gl.enableVertexAttribArray(partLoc.corner);
+    gl.enableVertexAttribArray(partLoc.size);
+    gl.enableVertexAttribArray(partLoc.color);
+    gl.vertexAttribPointer(partLoc.pos, 3, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribPointer(partLoc.corner, 2, gl.FLOAT, false, stride, 12);
+    gl.vertexAttribPointer(partLoc.size, 1, gl.FLOAT, false, stride, 20);
+    gl.vertexAttribPointer(partLoc.color, 3, gl.FLOAT, false, stride, 24);
+    gl.uniformMatrix4fv(partLoc.proj, false, projector);
+    gl.uniformMatrix4fv(partLoc.view, false, viewer);
+    gl.uniform3fv(partLoc.right, right);
+    gl.uniform3fv(partLoc.up, up);
+    gl.uniform3fv(partLoc.fog, colors.fog);
+    gl.uniform1f(partLoc.fogDensity, 0.0042);
+    gl.drawArrays(gl.TRIANGLES, 0, max * 18);
+    gl.depthMask(true);
+  }
+
   function draw(state) {
     resize();
-    const { camera, time, particles, target } = state;
-    gl.clearColor(PALETTE.void[0], PALETTE.void[1], PALETTE.void[2], 1);
+    const { camera, time, particles, target, mites, sky } = state;
+    const colors = skyColors(sky);
+    gl.clearColor(colors.void[0], colors.void[1], colors.void[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawSky(camera, time);
+    drawSky(camera, time, colors);
 
     perspective(proj, camera.fov, width.value / height.value, 0.08, 420);
     const basis = cameraBasis(camera);
     lookAt(view, camera.eye, basis.forward, [0, 1, 0]);
 
     rebuildDirty();
-    drawChunks(camera, proj, view);
-    drawClouds(camera, proj, view, time);
+    drawChunks(camera, proj, view, colors);
+    drawClouds(camera, proj, view, time, colors);
     drawHighlight(target, proj, view, time);
-    drawParticles(particles, proj, view, basis.right, basis.up);
+    drawParticles(particles, proj, view, basis.right, basis.up, colors);
+    drawMites(mites, proj, view, basis.right, basis.up, time, colors);
   }
 
   return {

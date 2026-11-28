@@ -1,5 +1,5 @@
-// First-person movement with axis-separated AABB collision against the voxel grid, plus the
-// gaze ray that picks the block under the crosshair for mining and placing.
+// R2: first-person movement with axis-separated AABB collision against the voxel grid, plus the
+// gaze ray that picks the block under the crosshair, and the aim test that hits a Night Mite.
 import { PLAYER, REACH } from './config.js';
 import { isSolid, isTargetable } from './blocks.js';
 
@@ -132,4 +132,25 @@ export function raycastBlock(world, player) {
 
 export function eyePosition(player) {
   return [player.pos[0], player.pos[1] + PLAYER.eye, player.pos[2]];
+}
+
+/** The gaze unit vector from the eye, the same ray raycastBlock marches. */
+export function gazeDirection(player) {
+  const cp = Math.cos(player.pitch);
+  return [Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp];
+}
+
+/**
+ * Where a point sits relative to the gaze: how far along the ray it is, and the perpendicular miss
+ * distance. R2 uses this for Mites, which are not blocks and so never appear in raycastBlock.
+ */
+export function aimAt(player, x, y, z) {
+  const eye = eyePosition(player);
+  const dir = gazeDirection(player);
+  const vx = x - eye[0];
+  const vy = y - eye[1];
+  const vz = z - eye[2];
+  const along = vx * dir[0] + vy * dir[1] + vz * dir[2];
+  const perp = Math.hypot(vx - dir[0] * along, vy - dir[1] * along, vz - dir[2] * along);
+  return { along, perp };
 }

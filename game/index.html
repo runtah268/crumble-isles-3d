@@ -69,6 +69,8 @@
   #score-sub { margin-top: 5px; font-size: 10.5px; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
   #clock { margin-top: 8px; font-size: 11px; letter-spacing: .16em; color: var(--ink); }
   #clock b { color: var(--teal); font-weight: 700; }
+  #clock.night { color: #ffb08a; }
+  #clock.night b { color: #ff8a72; }
 
   #crosshair {
     position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
@@ -180,7 +182,7 @@
 </head>
 <body
   data-game="Crumble Isles 3D"
-  data-twist="the floating isle crumbles at its rim while you build outward">
+  data-twist="the floating isle crumbles at its rim, and Night Mites come up out of the void after dusk">
 <canvas id="game" aria-label="Crumble Isles 3D: a floating voxel island you mine and build on while its edges crumble into the void"></canvas>
 <div id="boot">Raising the isle…</div>
 <div id="vignette"></div>
@@ -208,7 +210,7 @@
 <div id="title-screen" class="overlay">
   <div class="card">
     <h1>Crumble Isles<span>3D</span></h1>
-    <p class="tagline">A floating voxel isle. Mine it, build it, and keep the rim from falling into the void.</p>
+    <p class="tagline">A floating voxel isle. Mine it, build it, keep the rim from falling into the void — and survive what walks it after dusk.</p>
     <div class="divider"></div>
     <div id="title-controls">
       <div><kbd>W A S D</kbd><span>walk</span></div>
@@ -220,7 +222,7 @@
     </div>
     <button id="play-button" class="cta">Click to play</button>
     <div id="title-best"></div>
-    <div class="sub">Keystones brace · Heartwood roots restore · the rim always crumbles</div>
+    <div class="sub">Keystones brace · Heartwood roots restore · the rim always crumbles · night belongs to the Mites</div>
   </div>
 </div>
 

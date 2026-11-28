@@ -1,5 +1,6 @@
-// All sound is synthesized at run time with WebAudio: no audio files, no network. Short envelopes
-// keep mining and placing snappy; a low filtered rumble sells the rim giving way.
+// R2: all sound is synthesized at run time with WebAudio: no audio files, no network. Short
+// envelopes keep mining and placing snappy; a low filtered rumble sells the rim giving way, and a
+// dry chitter marks the Mites closing in after dark.
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null;
@@ -78,6 +79,10 @@ export function createAudio() {
     keystone: () => { tone(880, 0.35, 'sine', 0.07, 1180); tone(1320, 0.4, 'sine', 0.04, 0, 0.05); },
     glimmer: () => { tone(1180, 0.16, 'sine', 0.06, 1560); tone(1760, 0.2, 'sine', 0.04, 0, 0.06); },
     day: () => { tone(392, 0.4, 'sine', 0.06, 494); tone(587, 0.6, 'sine', 0.04, 0, 0.16); },
+    bite: () => { noise(0.09, 620, 0.18); tone(86, 0.16, 'sawtooth', 0.05, 58); },
+    mite: () => { noise(0.14, 2400, 0.07); tone(1240, 0.1, 'square', 0.02, 900); },
+    night: () => { tone(196, 0.7, 'sine', 0.05, 147); tone(147, 0.9, 'sine', 0.04, 110, 0.12); noise(0.6, 300, 0.05, 'lowpass', 0.1); },
+    swarm: () => { noise(0.8, 420, 0.1, 'lowpass'); tone(110, 0.8, 'sawtooth', 0.05, 74); tone(147, 0.7, 'sawtooth', 0.035, 98, 0.2); },
     lose: () => { tone(220, 0.55, 'sawtooth', 0.06, 110); tone(146, 0.9, 'sine', 0.07, 62, 0.22); noise(0.7, 260, 0.07, 'lowpass', 0.2); },
     win: () => { [392, 494, 587, 784].forEach((f, i) => tone(f, 0.6, 'sine', 0.06, 0, i * 0.12)); },
   };

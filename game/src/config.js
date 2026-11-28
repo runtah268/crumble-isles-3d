@@ -14,6 +14,30 @@ export const ISLAND_TOP = 25;
 export const DAY_SECONDS = 75;
 export const WIN_DAY = 5;
 
+// R2: the second twist. Half of every day is night, and night is when the Mites come out of the void.
+// The sky fades over NIGHT.fade seconds on either side, so dusk reads as dusk.
+export const NIGHT = { at: DAY_SECONDS / 2, fade: 5 };
+
+// Night Mites: slow surface walkers that bite the isle's integrity. Their damage is capped per
+// night so a careful player can always hold out; the swarm numbers arrive on days 3 and 5.
+export const MITE = {
+  minCount: 3,
+  maxCount: 6,
+  speed: 1.6,
+  biteCooldown: 1.5,
+  biteRange: 1.7,
+  bitesPerNight: 5,
+  biteDamage: 1,
+  hitRadius: 0.7,
+  bruteSpeed: 1.1,
+  bruteBites: 3,
+  bruteDamage: 2,
+  bruteHp: 2,
+  swarmMin: 8,
+  swarmMax: 10,
+  surviveBonus: 50,
+};
+
 export const REACH = 6.5;
 export const MINE_COOLDOWN = 0.13;
 export const PLACE_COOLDOWN = 0.16;
@@ -60,6 +84,10 @@ export const SCORE = {
   perDay: 120,
   perTree: 60,
   perKeystone: 40,
+  perMite: 25,
+  perSkyAnchor: 80,
+  perBrute: 50,
+  perSwarmNight: 50,
 };
 
 export const PALETTE = {
@@ -68,4 +96,21 @@ export const PALETTE = {
   horizon: [1.0, 0.66, 0.46],
   void: [0.03, 0.035, 0.09],
   fog: [0.78, 0.6, 0.66],
+};
+
+// R2: the palette the day fades into after dusk, and the darker one a swarm night turns red.
+export const NIGHT_PALETTE = {
+  zenith: [0.01, 0.014, 0.045],
+  sky: [0.035, 0.05, 0.13],
+  horizon: [0.11, 0.09, 0.22],
+  void: [0.01, 0.012, 0.035],
+  fog: [0.05, 0.06, 0.14],
+};
+
+export const SWARM_PALETTE = {
+  zenith: [0.055, 0.012, 0.03],
+  sky: [0.19, 0.035, 0.07],
+  horizon: [0.42, 0.08, 0.09],
+  void: [0.05, 0.01, 0.02],
+  fog: [0.2, 0.05, 0.07],
 };

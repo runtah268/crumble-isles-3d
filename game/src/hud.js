@@ -1,5 +1,6 @@
-// The HUD and screens. DOM for text and layout, canvas for the nine hotbar block icons, which are
-// drawn as little isometric cubes in the game's own palette.
+// R2: the HUD and screens. DOM for text and layout, canvas for the hotbar block icons, which are
+// drawn as little isometric cubes in the game's own palette. The clock now reads night too, and the
+// score line counts the Mites still on the isle.
 import { BLOCKS, HOTBAR } from './blocks.js';
 import { DAY_SECONDS, WIN_DAY } from './config.js';
 
@@ -123,11 +124,16 @@ export function createHUD(game) {
 
     const score = game.score();
     el.scoreValue.textContent = score.toLocaleString();
-    el.scoreSub.textContent = `mined ${state.mined} · built ${state.placed}`;
+    const mites = state.mites.length;
+    el.scoreSub.textContent = `mined ${state.mined} · built ${state.placed}${mites > 0 ? ` · mites ${mites}` : ''}`;
     const clock = Math.min(DAY_SECONDS, state.dayClock);
     const mm = Math.floor(clock / 60);
     const ss = String(Math.floor(clock % 60)).padStart(2, '0');
-    el.clock.innerHTML = `<b>Day ${state.day}</b> · ${mm}:${ss}`;
+    const night = (state.night ?? 0) >= 0.5;
+    el.clock.innerHTML = night
+      ? `<b>Day ${state.day}</b> · night · ${mm}:${ss}`
+      : `<b>Day ${state.day}</b> · ${mm}:${ss}`;
+    el.clock.classList.toggle('night', night);
 
     for (let i = 0; i < slots.length; i += 1) {
       const id = HOTBAR[i];

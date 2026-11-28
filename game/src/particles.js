@@ -1,5 +1,5 @@
-// Blocky debris: chips fly when a block is mined or placed, and rim blocks tumble into the void
-// when they crumble. Purely visual; the renderer draws them as camera-facing squares.
+// R2: blocky debris (chips when a block is mined or placed, rim blocks tumbling into the void)
+// plus the ember burst a Night Mite leaves when the pick finds it. Purely visual.
 import { BLOCKS } from './blocks.js';
 
 export function createParticles() {
@@ -19,6 +19,24 @@ export function spawnBurst(particles, x, y, z, id, count, upward = 2.2) {
       life: 0.45 + Math.random() * 0.35,
       size: 0.07 + Math.random() * 0.07,
       color,
+    });
+  }
+}
+
+/** R2: a hot ember burst for a Mite (or Brute) going down; it never touches the block atlas. */
+export function spawnMiteBurst(particles, x, y, z, brute = false) {
+  const count = brute ? 16 : 9;
+  for (let i = 0; i < count; i += 1) {
+    particles.push({
+      x: x + (Math.random() - 0.5) * 0.5,
+      y: y + (Math.random() - 0.5) * 0.4,
+      z: z + (Math.random() - 0.5) * 0.5,
+      vx: (Math.random() - 0.5) * 4.2,
+      vy: Math.random() * 2.8 + 1.2,
+      vz: (Math.random() - 0.5) * 4.2,
+      life: 0.4 + Math.random() * 0.35,
+      size: 0.06 + Math.random() * 0.08,
+      color: i % 3 === 0 ? [1, 0.93, 0.62] : brute ? [0.95, 0.26, 0.16] : [1, 0.55, 0.2],
     });
   }
 }

@@ -1,13 +1,17 @@
-// The rules of Crumble Isles. Mine and build in the voxel world, but the isle's rim crumbles into
-// the void every few seconds; Keystones brace it, Heartwood trees bind it, and every block you
-// take weakens it. Lose by falling or by integrity reaching zero; survive five days to win.
-import { CRUMBLE, DAY_SECONDS, INTEGRITY, MINE_COOLDOWN, PLACE_COOLDOWN, SCORE, WIN_DAY } from './config.js';
+// R2: the rules of Crumble Isles. Mine and build in the voxel world, but the isle's rim crumbles
+// into the void every few seconds; Keystones brace it, Heartwood trees bind it, and every block you
+// take weakens it. After dusk the Night Mites climb the surface and bite the isle. Lose by falling
+// or by integrity reaching zero; survive five days to win.
+import {
+  CRUMBLE, DAY_SECONDS, INTEGRITY, ISLAND_RADIUS, MINE_COOLDOWN, MITE, NIGHT, PLACE_COOLDOWN,
+  REACH, SCORE, WIN_DAY,
+} from './config.js';
 import {
   AIR, CANOPY, GLIMMER, HEARTWOOD, HOTBAR, KEYSTONE, OCHRE, SEEDLING, SOD, blockDef, isTargetable,
 } from './blocks.js';
 import { createWorld } from './world.js';
-import { blockIntersectsPlayer, createPlayer, raycastBlock, updatePlayer } from './player.js';
-import { createParticles, spawnBurst, spawnFall, updateParticles } from './particles.js';
+import { aimAt, blockIntersectsPlayer, createPlayer, raycastBlock, updatePlayer } from './player.js';
+import { createParticles, spawnBurst, spawnFall, spawnMiteBurst, updateParticles } from './particles.js';
 import { mulberry32 } from './random.js';
 
 const BEST_KEY = 'crumble-isles-best';
@@ -62,6 +66,7 @@ export function createGame(seed) {
     placed: 0,
     treesGrown: 0,
     keystonesPlaced: 0,
+    mitesKilled: 0,
     inventory: {},
     slot: 0,
     message: 'The isle is holding. For now.',
@@ -70,6 +75,10 @@ export function createGame(seed) {
     best: readBest(),
     shake: 0,
     sounds: [],
+    // R2: night clock and the Mites that walk it.
+    night: 0,
+    nightOn: false,
+    mites: [],
   };
 
   function resetInventory() {
@@ -87,6 +96,8 @@ export function createGame(seed) {
     target: null,
     onEdit: null,
     onWorld: null,
+    /** R2: the live Night Mites, drawn by the renderer and read by the playtest. */
+    get mites() { return state.mites; },
   };
 
   function sound(name) {
@@ -107,7 +118,8 @@ export function createGame(seed) {
       + state.placed * SCORE.perPlace
       + (state.day - 1) * SCORE.perDay
       + state.treesGrown * SCORE.perTree
-      + state.keystonesPlaced * SCORE.perKeystone;
+      + state.keystonesPlaced * SCORE.perKeystone
+      + state.mitesKilled * SCORE.perMite;
   }
 
   function edit(x, y, z, id) {
@@ -132,6 +144,10 @@ export function createGame(seed) {
     state.placed = 0;
     state.treesGrown = 0;
     state.keystonesPlaced = 0;
+    state.mitesKilled = 0;
+    state.night = 0;
+    state.nightOn = false;
+    state.mites.length = 0;
     state.slot = 0;
     state.cause = '';
     state.shake = 0;
@@ -202,6 +218,108 @@ export function createGame(seed) {
     return true;
   }
   game.placeAt = placeAt;
+
+  // R2 — Night Mites. Mites are not blocks, so mining's raycast never sees them: they get their own
+  // gaze test, their own movement over the surface, and a hard per-night cap on the damage they do.
+  function nightFactor() {
+    const t = state.dayClock;
+    if (t < NIGHT.at - NIGHT.fade) return 0;
+    if (t < NIGHT.at) return (t - (NIGHT.at - NIGHT.fade)) / NIGHT.fade;
+    return Math.min(1, (DAY_SECONDS - t) / NIGHT.fade);
+  }
+
+  const miteCenter = (m) => [m.x, m.y + (m.brute ? 0.85 : 0.45), m.z];
+
+  function spawnNightMites() {
+    state.mites.length = 0;
+    const count = MITE.minCount + Math.floor(rng() * (MITE.maxCount - MITE.minCount + 1));
+    const cx = world.W / 2;
+    const cz = world.D / 2;
+    for (let i = 0; i < count; i += 1) {
+      for (let attempt = 0; attempt < 14; attempt += 1) {
+        const angle = rng() * Math.PI * 2;
+        const radius = ISLAND_RADIUS * (0.2 + rng() * 0.7);
+        const x = Math.floor(cx + Math.cos(angle) * radius);
+        const z = Math.floor(cz + Math.sin(angle) * radius);
+        const top = world.topAt(x, z);
+        if (top < 1) continue;
+        state.mites.push({
+          x: x + 0.5,
+          y: top + 1,
+          z: z + 0.5,
+          hp: 1,
+          brute: false,
+          bites: 0,
+          cooldown: 0.5 + rng() * 0.9,
+          phase: rng() * Math.PI * 2,
+        });
+        break;
+      }
+    }
+    say('Night falls — the Mites come out', 4.5);
+    sound('night');
+  }
+
+  /** The mite under the crosshair, if any: nearest one whose centre is within the gaze's miss radius. */
+  function aimedMite() {
+    let best = null;
+    for (const m of state.mites) {
+      const [x, y, z] = miteCenter(m);
+      const hit = aimAt(player, x, y, z);
+      if (hit.along <= 0 || hit.along > REACH) continue;
+      if (hit.perp > MITE.hitRadius) continue;
+      if (!best || hit.along < best.along) best = { mite: m, along: hit.along };
+    }
+    return best ? best.mite : null;
+  }
+
+  /** One pick stroke against a Mite. Returns true when the click was spent on it. */
+  function hitMite(mite) {
+    const [x, y, z] = miteCenter(mite);
+    mite.hp -= 1;
+    spawnMiteBurst(particles, x, y, z, mite.brute);
+    sound('mine');
+    if (mite.hp > 0) {
+      say('The Brute shrugs the hit off — strike again.', 2.2);
+      return;
+    }
+    const at = state.mites.indexOf(mite);
+    if (at >= 0) state.mites.splice(at, 1);
+    state.mitesKilled += 1;
+    spawnMiteBurst(particles, x, y, z, mite.brute);
+    sound('mite');
+    say('Mite down (+25).', 2);
+  }
+
+  function updateMites(dt) {
+    const px = player.pos[0];
+    const pz = player.pos[2];
+    for (const m of state.mites) {
+      if (m.cooldown > 0) m.cooldown -= dt;
+      const dx = px - m.x;
+      const dz = pz - m.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.9) {
+        const speed = m.brute ? MITE.bruteSpeed : MITE.speed;
+        const nx = m.x + (dx / dist) * speed * dt;
+        const nz = m.z + (dz / dist) * speed * dt;
+        const top = world.topAt(Math.floor(nx), Math.floor(nz));
+        if (top >= 0) {
+          m.x = nx;
+          m.z = nz;
+          m.y = top + 1;
+        }
+      }
+      if (dist < MITE.biteRange && m.cooldown <= 0 && m.bites < MITE.bitesPerNight) {
+        m.bites += 1;
+        m.cooldown = MITE.biteCooldown;
+        addIntegrity(-(m.brute ? MITE.bruteDamage : MITE.biteDamage));
+        spawnMiteBurst(particles, m.x, m.y + 0.5, m.z, m.brute);
+        state.shake = Math.min(0.3, state.shake + 0.08);
+        sound('bite');
+      }
+    }
+  }
 
   function growTrees(dt) {
     for (let i = trees.length - 1; i >= 0; i -= 1) {
@@ -345,6 +463,9 @@ export function createGame(seed) {
     if (state.dayClock >= DAY_SECONDS) {
       state.dayClock -= DAY_SECONDS;
       state.day += 1;
+      state.nightOn = false;
+      state.mites.length = 0;
+      state.night = 0;
       addIntegrity(INTEGRITY.day);
       say(`Day ${state.day}. The isle held through the night (+${INTEGRITY.day} integrity).`, 4);
       sound('day');
@@ -352,6 +473,13 @@ export function createGame(seed) {
         win();
         return;
       }
+    }
+
+    // R2: dusk. The sky darkens and the night's Mites come up onto the surface once.
+    state.night = nightFactor();
+    if (!state.nightOn && state.dayClock >= NIGHT.at) {
+      state.nightOn = true;
+      spawnNightMites();
     }
 
     updatePlayer(player, dt, input, world);
@@ -367,10 +495,20 @@ export function createGame(seed) {
     }
 
     growTrees(dt);
+    updateMites(dt);
+    if (state.integrity <= 0) {
+      lose('The Mites chewed through the last of the isle.');
+      return;
+    }
     game.target = raycastBlock(world, player);
 
-    if (input.mine && (state.mineCooldown ?? 0) <= 0 && game.target) {
-      if (mineBlock(game.target.x, game.target.y, game.target.z)) {
+    if (input.mine && (state.mineCooldown ?? 0) <= 0) {
+      // R2: Mites sit in front of the world, so the pick checks them before any block.
+      const mite = aimedMite();
+      if (mite) {
+        hitMite(mite);
+        state.mineCooldown = MINE_COOLDOWN;
+      } else if (game.target && mineBlock(game.target.x, game.target.y, game.target.z)) {
         state.mineCooldown = MINE_COOLDOWN;
       }
     }

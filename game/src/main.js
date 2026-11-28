@@ -1,6 +1,7 @@
 // Boot and the one loop. Input is read every frame, the isle advances in fixed 1/60 s steps, and
-// the renderer paints what is there. Title, play, paused, lost and won screens share one camera
-// model; ?shot=start|play|build|end stages a deterministic scene and sets window.__shotReady.
+// the renderer paints what is there — including the night sky and the Mites walking it.
+// ?shot=… stages a deterministic scene (see shots.js) and sets window.__shotReady.
+// R2: C and V are the two crafting keys, read once per press rather than held.
 import { DAY_SECONDS, PLAYER, WIN_DAY } from './config.js';
 import { createGame } from './game.js';
 import { createHUD } from './hud.js';
@@ -79,6 +80,11 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyR' && (game.state.mode === 'lost' || game.state.mode === 'won')) beginRun();
   if (event.code === 'Enter' && game.state.mode === 'title') beginRun();
 });
+
+function skyState() {
+  const state = game.state;
+  return { night: state.night ?? 0, swarm: state.swarm ? 1 : 0 };
+}
 
 function playCamera(time) {
   const p = game.player;
@@ -166,6 +172,8 @@ function frame(now) {
     time,
     particles: game.particles,
     target: game.state.mode === 'play' ? game.target : null,
+    mites: game.mites,
+    sky: skyState(),
   });
   hud.update();
 
@@ -179,7 +187,7 @@ function paintShot() {
   let painted = 0;
   const camera = orbitCamera(performance.now() / 1000, game.state.mode);
   function paint() {
-    renderer.draw({ camera, time: 3.2, particles: game.particles, target: game.target });
+    renderer.draw({ camera, time: 3.2, particles: game.particles, target: game.target, mites: game.mites, sky: skyState() });
     hud.update();
     painted += 1;
     if (painted < 3) requestAnimationFrame(paint);
@@ -195,7 +203,14 @@ if (shot) {
   if (staged && staged.camera) {
     let painted = 0;
     const paint = () => {
-      renderer.draw({ camera: staged.camera, time: 3.2, particles: game.particles, target: staged.target ?? game.target });
+      renderer.draw({
+        camera: staged.camera,
+        time: 3.2,
+        particles: game.particles,
+        target: staged.target ?? game.target,
+        mites: game.mites,
+        sky: skyState(),
+      });
       hud.update();
       painted += 1;
       if (painted < 3) requestAnimationFrame(paint);

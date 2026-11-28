@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crumble Isles 3D</title>
+<style>
+  :root {
+    --ink: #fff1dc;
+    --dim: #e0c8b4;
+    --gold: #ffd489;
+    --panel: rgba(18, 14, 32, 0.72);
+    --edge: rgba(255, 212, 137, 0.28);
+    --teal: #66e2d6;
+    --danger: #ff7a6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0b1e; }
+  body {
+    font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+    color: var(--ink);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
+  #game.locked { cursor: none; }
+  .hidden { display: none !important; }
+
+  #boot {
+    position: fixed; inset: 0; display: grid; place-items: center; background: #0a0b1e;
+    color: var(--gold); font-size: 15px; letter-spacing: .28em; text-transform: uppercase;
+    z-index: 30; transition: opacity .45s;
+  }
+  #boot.gone { opacity: 0; pointer-events: none; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 10px 30px rgba(4, 2, 12, 0.35);
+  }
+
+  #integrity {
+    position: absolute; top: 20px; left: 20px; padding: 12px 16px 13px; width: 264px;
+  }
+  .label { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
+  #integrity .row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
+  #integrity-value { font-size: 26px; font-weight: 700; letter-spacing: .02em; }
+  #integrity-value small { font-size: 13px; color: var(--dim); font-weight: 600; }
+  .bar {
+    height: 9px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  #integrity-fill {
+    height: 100%; width: 100%; border-radius: 6px;
+    background: linear-gradient(90deg, #7ee2a8, #ffd489);
+    transition: width .18s linear, background .3s;
+  }
+  #integrity-fill.low { background: linear-gradient(90deg, #ff9d6b, #ff5d55); }
+  #goal { margin-top: 9px; font-size: 10px; letter-spacing: .13em; color: var(--dim); text-transform: uppercase; }
+
+  #scoreboard {
+    position: absolute; top: 20px; right: 20px; padding: 12px 16px; text-align: right; min-width: 172px;
+  }
+  #score-value { font-size: 26px; font-weight: 700; letter-spacing: .03em; color: var(--gold); }
+  #score-sub { margin-top: 5px; font-size: 10.5px; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+  #clock { margin-top: 8px; font-size: 11px; letter-spacing: .16em; color: var(--ink); }
+  #clock b { color: var(--teal); font-weight: 700; }
+
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
+    opacity: .9;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255, 241, 220, .9); border-radius: 1px;
+    box-shadow: 0 0 4px rgba(0, 0, 0, .55);
+  }
+  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #crosshair::after { top: 8px; left: 0; height: 2px; width: 18px; }
+  #crosshair.mine { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%);
+    padding: 8px 17px; border-radius: 999px; font-size: 12.5px; letter-spacing: .03em;
+    background: rgba(18, 14, 32, .8); border: 1px solid var(--edge); color: var(--ink);
+    opacity: 0; transition: opacity .25s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  #hotbar {
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; gap: 6px; padding: 7px; border-radius: 14px;
+    background: rgba(12, 10, 24, .68); border: 1px solid var(--edge);
+  }
+  .slot {
+    position: relative; width: 54px; height: 54px; border-radius: 9px;
+    background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1);
+    display: grid; place-items: center; transition: transform .12s, border-color .12s;
+  }
+  .slot canvas { width: 36px; height: 36px; display: block; }
+  .slot .key {
+    position: absolute; top: 2px; left: 4px; font-size: 9px; color: rgba(255, 241, 220, .55);
+  }
+  .slot .count {
+    position: absolute; right: 4px; bottom: 2px; font-size: 11px; font-weight: 700; color: var(--ink);
+    text-shadow: 0 1px 2px #000;
+  }
+  .slot.active {
+    transform: translateY(-4px); border-color: var(--gold);
+    box-shadow: 0 0 0 1px rgba(255, 212, 137, .5), 0 6px 18px rgba(0, 0, 0, .4);
+    background: rgba(255, 212, 137, .12);
+  }
+  .slot.empty canvas { opacity: .25; }
+  .slot.selected-name { }
+
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
+    box-shadow: inset 0 0 140px 30px rgba(255, 70, 60, .5);
+    transition: opacity .5s;
+  }
+  #vignette.on { opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 45%, rgba(12, 8, 28, .1), rgba(6, 4, 16, .6));
+  }
+  .overlay .card {
+    width: min(620px, 88vw); padding: 38px 42px 34px; text-align: center;
+    background: rgba(16, 12, 28, .68); border: 1px solid var(--edge); border-radius: 20px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  h1 {
+    margin: 0; font-size: clamp(40px, 7vw, 66px); line-height: .92; letter-spacing: .02em;
+    text-transform: uppercase; font-weight: 800;
+    background: linear-gradient(180deg, #fff3d8 15%, #ffc974 55%, #f08a58 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 22px rgba(255, 150, 80, .22));
+  }
+  h1 span { display: block; font-size: .44em; letter-spacing: .34em; color: #9fe9df; margin-top: 8px;
+    background: none; -webkit-text-fill-color: #9fe9df; filter: none; }
+  .tagline { margin: 13px 0 0; color: var(--dim); font-size: 13.5px; letter-spacing: .06em; }
+  .divider { height: 1px; margin: 22px auto; width: 78%; background: linear-gradient(90deg, transparent, var(--edge), transparent); }
+  #title-controls {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; text-align: left;
+    font-size: 11.5px; color: var(--dim); margin: 0 auto 22px; max-width: 470px;
+  }
+  #title-controls div { display: flex; gap: 8px; align-items: baseline; }
+  kbd {
+    display: inline-block; min-width: 24px; padding: 3px 6px; border-radius: 5px; text-align: center;
+    background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .14);
+    color: var(--ink); font: 700 10px/1.2 ui-monospace, monospace; letter-spacing: .04em;
+  }
+  .cta {
+    pointer-events: auto; display: inline-block; margin-top: 2px; padding: 13px 30px; border-radius: 999px;
+    border: 1px solid rgba(255, 212, 137, .55); color: #241505; font-weight: 800; letter-spacing: .16em;
+    font-size: 12.5px; text-transform: uppercase; cursor: pointer;
+    background: linear-gradient(180deg, #ffe3a9, #ffb864);
+    box-shadow: 0 10px 30px rgba(255, 160, 80, .22);
+  }
+  .cta:hover { filter: brightness(1.06); }
+  .sub { margin-top: 15px; font-size: 11px; letter-spacing: .12em; color: rgba(255, 241, 220, .5); text-transform: uppercase; }
+  #title-best { margin-top: 10px; font-size: 11px; color: var(--gold); letter-spacing: .14em; }
+  #end-screen .card { width: min(560px, 88vw); }
+  #end-kicker { font-size: 11px; letter-spacing: .34em; text-transform: uppercase; color: var(--dim); }
+  #end-title { margin: 10px 0 4px; font-size: clamp(30px, 5vw, 46px); text-transform: uppercase; letter-spacing: .04em; }
+  #end-cause { color: var(--dim); font-size: 13.5px; line-height: 1.5; margin: 8px 26px 0; }
+  .stats { display: flex; justify-content: center; gap: 34px; margin: 24px 0 6px; }
+  .stats div { text-align: center; }
+  .stats .n { font-size: 25px; font-weight: 700; color: var(--gold); }
+  .stats .k { font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-top: 3px; }
+  #end-best { margin-top: 12px; font-size: 11px; letter-spacing: .14em; color: var(--teal); }
+  #pause-screen .card { width: min(420px, 84vw); }
+  #pause-screen h2 { margin: 0 0 8px; font-size: 30px; letter-spacing: .08em; text-transform: uppercase; }
+  #pause-screen p { margin: 0 0 20px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body
+  data-game="Crumble Isles 3D"
+  data-twist="the floating isle crumbles at its rim while you build outward">
+<canvas id="game" aria-label="Crumble Isles 3D: a floating voxel island you mine and build on while its edges crumble into the void"></canvas>
+<div id="boot">Raising the isle…</div>
+<div id="vignette"></div>
+
+<div id="hud" class="hidden">
+  <div id="integrity" class="panel">
+    <div class="row">
+      <div class="label">Island Integrity</div>
+      <div id="integrity-value">100<small>%</small></div>
+    </div>
+    <div class="bar"><div id="integrity-fill"></div></div>
+    <div id="goal">Hold the isle for 5 days</div>
+  </div>
+  <div id="scoreboard" class="panel">
+    <div class="label">Score</div>
+    <div id="score-value">0</div>
+    <div id="score-sub">mined 0 · built 0</div>
+    <div id="clock"><b>Day 1</b> · 0:00</div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="title-screen" class="overlay">
+  <div class="card">
+    <h1>Crumble Isles<span>3D</span></h1>
+    <p class="tagline">A floating voxel isle. Mine it, build it, and keep the rim from falling into the void.</p>
+    <div class="divider"></div>
+    <div id="title-controls">
+      <div><kbd>W A S D</kbd><span>walk</span></div>
+      <div><kbd>Mouse</kbd><span>look</span></div>
+      <div><kbd>Space</kbd><span>jump</span></div>
+      <div><kbd>LMB</kbd><span>mine</span></div>
+      <div><kbd>RMB</kbd><span>place</span></div>
+      <div><kbd>1–9</kbd><span>hotbar</span></div>
+    </div>
+    <button id="play-button" class="cta">Click to play</button>
+    <div id="title-best"></div>
+    <div class="sub">Keystones brace · Heartwood roots restore · the rim always crumbles</div>
+  </div>
+</div>
+
+<div id="pause-screen" class="overlay hidden">
+  <div class="card">
+    <h2>Isle paused</h2>
+    <p>The rim is waiting. Click to pick the pick back up.</p>
+    <button id="resume-button" class="cta">Resume</button>
+  </div>
+</div>
+
+<div id="end-screen" class="overlay hidden">
+  <div class="card">
+    <div id="end-kicker">Run over</div>
+    <h2 id="end-title">The isle fell</h2>
+    <p id="end-cause"></p>
+    <div class="stats">
+      <div><div class="n" id="end-score">0</div><div class="k">Score</div></div>
+      <div><div class="n" id="end-day">1</div><div class="k">Days</div></div>
+      <div><div class="n" id="end-mined">0</div><div class="k">Mined</div></div>
+    </div>
+    <div id="end-best"></div>
+    <div class="divider"></div>
+    <button id="restart-button" class="cta">Rebuild the isle</button>
+    <div class="sub">Press R to restart</div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -170,10 +170,13 @@
   #end-kicker { font-size: 11px; letter-spacing: .34em; text-transform: uppercase; color: var(--dim); }
   #end-title { margin: 10px 0 4px; font-size: clamp(30px, 5vw, 46px); text-transform: uppercase; letter-spacing: .04em; }
   #end-cause { color: var(--dim); font-size: 13.5px; line-height: 1.5; margin: 8px 26px 0; }
-  .stats { display: flex; justify-content: center; gap: 34px; margin: 24px 0 6px; }
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 10px;
+    margin: 22px 0 6px;
+  }
   .stats div { text-align: center; }
-  .stats .n { font-size: 25px; font-weight: 700; color: var(--gold); }
-  .stats .k { font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-top: 3px; }
+  .stats .n { font-size: 23px; font-weight: 700; color: var(--gold); }
+  .stats .k { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin-top: 3px; }
   #end-best { margin-top: 12px; font-size: 11px; letter-spacing: .14em; color: var(--teal); }
   #pause-screen .card { width: min(420px, 84vw); }
   #pause-screen h2 { margin: 0 0 8px; font-size: 30px; letter-spacing: .08em; text-transform: uppercase; }
@@ -246,6 +249,11 @@
       <div><div class="n" id="end-score">0</div><div class="k">Score</div></div>
       <div><div class="n" id="end-day">1</div><div class="k">Days</div></div>
       <div><div class="n" id="end-mined">0</div><div class="k">Mined</div></div>
+      <div><div class="n" id="end-trees">0</div><div class="k">Trees grown</div></div>
+      <div><div class="n" id="end-keystones">0</div><div class="k">Keystones</div></div>
+      <div><div class="n" id="end-anchors">0</div><div class="k">Sky Anchors</div></div>
+      <div><div class="n" id="end-mites">0</div><div class="k">Mites slain</div></div>
+      <div><div class="n" id="end-swarm">0</div><div class="k">Swarm nights</div></div>
     </div>
     <div id="end-best"></div>
     <div class="divider"></div>

@@ -72,6 +72,11 @@ export function createHUD(game) {
     endScore: document.getElementById('end-score'),
     endDay: document.getElementById('end-day'),
     endMined: document.getElementById('end-mined'),
+    endTrees: document.getElementById('end-trees'),
+    endKeystones: document.getElementById('end-keystones'),
+    endAnchors: document.getElementById('end-anchors'),
+    endMites: document.getElementById('end-mites'),
+    endSwarm: document.getElementById('end-swarm'),
     endBest: document.getElementById('end-best'),
   };
 
@@ -158,11 +163,16 @@ export function createHUD(game) {
       el.endKicker.textContent = won ? 'The isle holds' : 'Run over';
       el.endTitle.textContent = won ? 'Five days survived' : 'The isle fell';
       el.endCause.textContent = won
-        ? 'You kept a floating shard alive long enough for the dawn to come back around.'
+        ? 'Five days and four nights on a shard that wanted to fall: the rim held, the Heartwood took root, and the Mites never got the last bite.'
         : state.cause;
       el.endScore.textContent = score.toLocaleString();
       el.endDay.textContent = String(state.day);
       el.endMined.textContent = String(state.mined);
+      el.endTrees.textContent = String(state.treesGrown);
+      el.endKeystones.textContent = String(state.keystonesPlaced);
+      el.endAnchors.textContent = String(state.skyAnchorsPlaced);
+      el.endMites.textContent = String(state.mitesKilled);
+      el.endSwarm.textContent = String(state.swarmSurvived);
       el.endBest.textContent = `Best ${Math.max(state.best, score).toLocaleString()}`;
       el.vignette.classList.remove('on');
     }

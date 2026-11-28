@@ -70,6 +70,8 @@ export function createGame(seed) {
     keystonesPlaced: 0,
     skyAnchorsPlaced: 0,
     mitesKilled: 0,
+    brutesKilled: 0,
+    swarmSurvived: 0,
     padCooldown: 0,
     shardsFound: 0,
     inventory: {},
@@ -125,7 +127,9 @@ export function createGame(seed) {
       + state.treesGrown * SCORE.perTree
       + state.keystonesPlaced * SCORE.perKeystone
       + state.skyAnchorsPlaced * SCORE.perSkyAnchor
-      + state.mitesKilled * SCORE.perMite;
+      + state.mitesKilled * SCORE.perMite
+      + state.brutesKilled * SCORE.perBrute
+      + state.swarmSurvived * SCORE.perSwarmNight;
   }
 
   function edit(x, y, z, id) {
@@ -152,6 +156,8 @@ export function createGame(seed) {
     state.keystonesPlaced = 0;
     state.skyAnchorsPlaced = 0;
     state.mitesKilled = 0;
+    state.brutesKilled = 0;
+    state.swarmSurvived = 0;
     state.padCooldown = 0;
     state.night = 0;
     state.nightOn = false;
@@ -164,8 +170,9 @@ export function createGame(seed) {
     state.crumbleClock = 0;
     state.mineCooldown = 0;
     state.placeCooldown = 0;
-    state.message = 'The rim is already thinning. Mine inward, build outward.';
-    state.messageTime = 4.5;
+    state.message = 'Hold the isle for 5 days. Keystones brace the rim, Heartwood heals it, '
+      + 'C crafts a Sky Anchor, V a Jump-Pad — and the Mites come out after dusk.';
+    state.messageTime = 7;
     particles.length = 0;
     trees.length = 0;
     groves.length = 0;

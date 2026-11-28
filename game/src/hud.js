@@ -135,10 +135,12 @@ export function createHUD(game) {
     const mm = Math.floor(clock / 60);
     const ss = String(Math.floor(clock % 60)).padStart(2, '0');
     const night = (state.night ?? 0) >= 0.5;
+    const swarm = night && state.swarmNight;
     el.clock.innerHTML = night
-      ? `<b>Day ${state.day}</b> · night · ${mm}:${ss}`
+      ? `<b>Day ${state.day}</b> · ${swarm ? 'swarm' : 'night'} · ${mm}:${ss}`
       : `<b>Day ${state.day}</b> · ${mm}:${ss}`;
     el.clock.classList.toggle('night', night);
+    el.clock.classList.toggle('swarm', Boolean(swarm));
 
     for (let i = 0; i < slots.length; i += 1) {
       const id = HOTBAR[i];
@@ -166,7 +168,8 @@ export function createHUD(game) {
         ? 'Five days and four nights on a shard that wanted to fall: the rim held, the Heartwood took root, and the Mites never got the last bite.'
         : state.cause;
       el.endScore.textContent = score.toLocaleString();
-      el.endDay.textContent = String(state.day);
+      // A run ends on the sixth dawn; it is the five days held that the screen counts.
+      el.endDay.textContent = String(won ? Math.min(state.day, WIN_DAY) : state.day);
       el.endMined.textContent = String(state.mined);
       el.endTrees.textContent = String(state.treesGrown);
       el.endKeystones.textContent = String(state.keystonesPlaced);

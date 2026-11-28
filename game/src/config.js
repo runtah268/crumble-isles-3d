@@ -20,6 +20,9 @@ export const NIGHT = { at: DAY_SECONDS / 2, fade: 5 };
 
 // Night Mites: slow surface walkers that bite the isle's integrity. Their damage is capped per
 // night so a careful player can always hold out; the swarm numbers arrive on days 3 and 5.
+// R2: nights 3 and 5 are swarm nights — triple the Mites, a red sky, and one Brute in every four.
+export const SWARM_DAYS = [3, 5];
+
 export const MITE = {
   minCount: 3,
   maxCount: 6,
@@ -68,7 +71,9 @@ export const INTEGRITY = {
   max: 100,
   mine: 0.16,
   place: 0.22,
-  decay: 0.2,
+  // R2: lighter than the first pass so five days stay winnable with Mites biting through the night;
+  // the isle still visibly sheds hundreds of blocks over a run.
+  decay: 0.12,
   tree: 8,
   day: 6,
   low: 30,

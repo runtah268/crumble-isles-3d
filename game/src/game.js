@@ -4,7 +4,7 @@
 // or by integrity reaching zero; survive five days to win.
 import {
   CRAFT, CRUMBLE, DAY_SECONDS, INTEGRITY, ISLAND_RADIUS, JUMP_PAD_LAUNCH, MINE_COOLDOWN, MITE,
-  NIGHT, PLACE_COOLDOWN, REACH, SCORE, WIN_DAY,
+  NIGHT, PLACE_COOLDOWN, REACH, SCORE, SWARM_DAYS, WIN_DAY,
 } from './config.js';
 import {
   AIR, CANOPY, GLIMMER, HEARTWOOD, HOTBAR, JUMP_PAD, KEYSTONE, OCHRE, SEEDLING, SKY_ANCHOR, SOD,
@@ -82,9 +82,11 @@ export function createGame(seed) {
     best: readBest(),
     shake: 0,
     sounds: [],
-    // R2: night clock and the Mites that walk it.
+    // R2: night clock, the Mites that walk it, and whether tonight is a swarm.
     night: 0,
     nightOn: false,
+    swarm: 0,
+    swarmNight: false,
     mites: [],
   };
 
@@ -161,6 +163,8 @@ export function createGame(seed) {
     state.padCooldown = 0;
     state.night = 0;
     state.nightOn = false;
+    state.swarm = 0;
+    state.swarmNight = false;
     state.mites.length = 0;
     state.shardsFound = 0;
     shardsFound.clear();
@@ -288,12 +292,16 @@ export function createGame(seed) {
 
   const miteCenter = (m) => [m.x, m.y + (m.brute ? 0.85 : 0.45), m.z];
 
-  function spawnNightMites() {
+  function spawnNightMites(swarm) {
     state.mites.length = 0;
-    const count = MITE.minCount + Math.floor(rng() * (MITE.maxCount - MITE.minCount + 1));
+    const count = swarm
+      ? MITE.swarmMin + Math.floor(rng() * (MITE.swarmMax - MITE.swarmMin + 1))
+      : MITE.minCount + Math.floor(rng() * (MITE.maxCount - MITE.minCount + 1));
     const cx = world.W / 2;
     const cz = world.D / 2;
     for (let i = 0; i < count; i += 1) {
+      // One in every four of a swarm is a Brute: slower, bigger, two hits, a harder bite.
+      const brute = swarm && i % 4 === 0;
       for (let attempt = 0; attempt < 14; attempt += 1) {
         const angle = rng() * Math.PI * 2;
         const radius = ISLAND_RADIUS * (0.2 + rng() * 0.7);
@@ -305,8 +313,8 @@ export function createGame(seed) {
           x: x + 0.5,
           y: top + 1,
           z: z + 0.5,
-          hp: 1,
-          brute: false,
+          hp: brute ? MITE.bruteHp : 1,
+          brute,
           bites: 0,
           cooldown: 0.5 + rng() * 0.9,
           phase: rng() * Math.PI * 2,
@@ -314,8 +322,8 @@ export function createGame(seed) {
         break;
       }
     }
-    say('Night falls — the Mites come out', 4.5);
-    sound('night');
+    say(swarm ? 'The swarm comes — hold the isle!' : 'Night falls — the Mites come out', 4.5);
+    sound(swarm ? 'swarm' : 'night');
   }
 
   /** The mite under the crosshair, if any: nearest one whose centre is within the gaze's miss radius. */
@@ -343,10 +351,15 @@ export function createGame(seed) {
     }
     const at = state.mites.indexOf(mite);
     if (at >= 0) state.mites.splice(at, 1);
-    state.mitesKilled += 1;
+    if (mite.brute) {
+      state.brutesKilled += 1;
+      say('Brute down (+50).', 2.2);
+    } else {
+      state.mitesKilled += 1;
+      say('Mite down (+25).', 2);
+    }
     spawnMiteBurst(particles, x, y, z, mite.brute);
     sound('mite');
-    say('Mite down (+25).', 2);
   }
 
   function updateMites(dt) {
@@ -368,7 +381,8 @@ export function createGame(seed) {
           m.y = top + 1;
         }
       }
-      if (dist < MITE.biteRange && m.cooldown <= 0 && m.bites < MITE.bitesPerNight) {
+      const cap = m.brute ? MITE.bruteBites : MITE.bitesPerNight;
+      if (dist < MITE.biteRange && m.cooldown <= 0 && m.bites < cap) {
         m.bites += 1;
         m.cooldown = MITE.biteCooldown;
         addIntegrity(-(m.brute ? MITE.bruteDamage : MITE.biteDamage));
@@ -562,20 +576,30 @@ export function createGame(seed) {
       state.nightOn = false;
       state.mites.length = 0;
       state.night = 0;
+      const heldSwarm = state.swarmNight && state.integrity > 0;
+      state.swarmNight = false;
+      state.swarm = 0;
+      if (heldSwarm) state.swarmSurvived += 1;
       addIntegrity(INTEGRITY.day);
-      say(`Day ${state.day}. The isle held through the night (+${INTEGRITY.day} integrity).`, 4);
-      sound('day');
-      if (state.day >= WIN_DAY) {
+      // R2: the fifth day's swarm is a night too, so the run ends at the sixth dawn — five full
+      // nights survived. The HUD still counts the five days that were held.
+      if (state.day > WIN_DAY) {
         win();
         return;
       }
+      say(heldSwarm
+        ? `Dawn. You held the swarm (+${SCORE.perSwarmNight}). Day ${state.day}.`
+        : `Day ${state.day}. The isle held through the night (+${INTEGRITY.day} integrity).`, 4.5);
+      sound('day');
     }
 
     // R2: dusk. The sky darkens and the night's Mites come up onto the surface once.
     state.night = nightFactor();
     if (!state.nightOn && state.dayClock >= NIGHT.at) {
       state.nightOn = true;
-      spawnNightMites();
+      state.swarmNight = SWARM_DAYS.includes(state.day);
+      state.swarm = state.swarmNight ? 1 : 0;
+      spawnNightMites(state.swarmNight);
     }
 
     updatePlayer(player, dt, input, world);

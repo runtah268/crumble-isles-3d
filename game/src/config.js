@@ -39,6 +39,12 @@ export const MITE = {
 };
 
 export const REACH = 6.5;
+
+// R2: crafting costs, the Sky Anchor's own brace radius, and the Jump-Pad launch. The pad's 26
+// blocks/s reach an apex ~14 blocks up, enough for a sky-shard from the lowest ground.
+export const CRAFT = { skyAnchor: 3, jumpPad: 4 };
+export const ANCHOR_BRACE = { radius: 12 };
+export const JUMP_PAD_LAUNCH = { velocity: 26, cooldown: 1 };
 export const MINE_COOLDOWN = 0.13;
 export const PLACE_COOLDOWN = 0.16;
 
@@ -70,6 +76,8 @@ export const CRUMBLE = {
   every: 0.5,
   graceSeconds: 18,
   keystoneRadius: 6,
+  // R2: a crafted Sky Anchor braces a much wider circle than a Keystone.
+  skyAnchorRadius: ANCHOR_BRACE.radius,
   braceSlow: 0.9,
   treeRadius: 8,
   treeSlow: 0.75,

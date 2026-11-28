@@ -79,6 +79,10 @@ document.addEventListener('pointerlockchange', () => {
 window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyR' && (game.state.mode === 'lost' || game.state.mode === 'won')) beginRun();
   if (event.code === 'Enter' && game.state.mode === 'title') beginRun();
+  // R2: craft keys fire once per press, never while held.
+  if (event.repeat) return;
+  if (event.code === 'KeyC') game.craftSkyAnchor();
+  if (event.code === 'KeyV') game.craftJumpPad();
 });
 
 function skyState() {

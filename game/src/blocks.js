@@ -1,6 +1,8 @@
 // The block registry. Crumble Isles uses its own materials: Sod, Loam, Basalt, Heartwood,
 // Canopy, Plank, Keystone, Glimmer and Seedling, plus a hidden Ochre seam that drops Glimmer.
-// Each block names the texture-atlas tile for its top, side and bottom faces.
+// R2 adds the two crafted blocks: Sky Anchor (12) and Jump-Pad (13), both of which reuse an
+// existing atlas tile and never decay, so what you craft stays put. Each block names the
+// texture-atlas tile for its top, side and bottom faces.
 
 export const AIR = 0;
 export const SOD = 1;
@@ -14,6 +16,8 @@ export const KEYSTONE = 8;
 export const SEEDLING = 9;
 export const PLANK = 10;
 export const CLOUD = 11;
+export const SKY_ANCHOR = 12;
+export const JUMP_PAD = 13;
 
 // Atlas tile names, in atlas order.
 export const TILES = [
@@ -72,10 +76,23 @@ export const BLOCKS = {
     id: CLOUD, name: 'Cloud', solid: false, targetable: false, decays: false, give: AIR,
     color: [0.95, 0.95, 1.0], tiles: { top: T.cloud, side: T.cloud, bottom: T.cloud },
   },
+  // R2: crafted from Glimmer. The gold-keystone face with a cold blue cast; braces the rim at 12.
+  [SKY_ANCHOR]: {
+    id: SKY_ANCHOR, name: 'Sky Anchor', solid: true, targetable: true, decays: false, give: SKY_ANCHOR,
+    color: [0.62, 0.78, 0.98], tiles: { top: T.keystone, side: T.keystone, bottom: T.keystone },
+  },
+  // R2: crafted from Glimmer. Solid, never decays, and throws whatever stands on it skyward.
+  [JUMP_PAD]: {
+    id: JUMP_PAD, name: 'Jump-Pad', solid: true, targetable: true, decays: false, give: JUMP_PAD,
+    color: [0.36, 0.85, 0.86], tiles: { top: T.glimmer, side: T.glimmer, bottom: T.glimmer },
+  },
 };
 
-/** The nine blocks the hotbar can hold, in slot order. */
-export const HOTBAR = [SOD, LOAM, BASALT, PLANK, HEARTWOOD, CANOPY, KEYSTONE, GLIMMER, SEEDLING];
+// R2: eleven slots now. 1-9 stay where they were; the two crafted blocks live in 10 and 11 and
+// are reached with the scroll wheel (or 0 for slot 10).
+export const HOTBAR = [
+  SOD, LOAM, BASALT, PLANK, HEARTWOOD, CANOPY, KEYSTONE, GLIMMER, SEEDLING, SKY_ANCHOR, JUMP_PAD,
+];
 
 export function blockDef(id) {
   return BLOCKS[id] ?? null;

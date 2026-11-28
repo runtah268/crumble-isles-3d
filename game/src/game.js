@@ -3,11 +3,12 @@
 // take weakens it. After dusk the Night Mites climb the surface and bite the isle. Lose by falling
 // or by integrity reaching zero; survive five days to win.
 import {
-  CRUMBLE, DAY_SECONDS, INTEGRITY, ISLAND_RADIUS, MINE_COOLDOWN, MITE, NIGHT, PLACE_COOLDOWN,
-  REACH, SCORE, WIN_DAY,
+  CRAFT, CRUMBLE, DAY_SECONDS, INTEGRITY, ISLAND_RADIUS, JUMP_PAD_LAUNCH, MINE_COOLDOWN, MITE,
+  NIGHT, PLACE_COOLDOWN, REACH, SCORE, WIN_DAY,
 } from './config.js';
 import {
-  AIR, CANOPY, GLIMMER, HEARTWOOD, HOTBAR, KEYSTONE, OCHRE, SEEDLING, SOD, blockDef, isTargetable,
+  AIR, CANOPY, GLIMMER, HEARTWOOD, HOTBAR, JUMP_PAD, KEYSTONE, OCHRE, SEEDLING, SKY_ANCHOR, SOD,
+  blockDef, isTargetable,
 } from './blocks.js';
 import { createWorld } from './world.js';
 import { aimAt, blockIntersectsPlayer, createPlayer, raycastBlock, updatePlayer } from './player.js';
@@ -66,7 +67,9 @@ export function createGame(seed) {
     placed: 0,
     treesGrown: 0,
     keystonesPlaced: 0,
+    skyAnchorsPlaced: 0,
     mitesKilled: 0,
+    padCooldown: 0,
     inventory: {},
     slot: 0,
     message: 'The isle is holding. For now.',
@@ -119,6 +122,7 @@ export function createGame(seed) {
       + (state.day - 1) * SCORE.perDay
       + state.treesGrown * SCORE.perTree
       + state.keystonesPlaced * SCORE.perKeystone
+      + state.skyAnchorsPlaced * SCORE.perSkyAnchor
       + state.mitesKilled * SCORE.perMite;
   }
 
@@ -144,7 +148,9 @@ export function createGame(seed) {
     state.placed = 0;
     state.treesGrown = 0;
     state.keystonesPlaced = 0;
+    state.skyAnchorsPlaced = 0;
     state.mitesKilled = 0;
+    state.padCooldown = 0;
     state.night = 0;
     state.nightOn = false;
     state.mites.length = 0;
@@ -208,6 +214,14 @@ export function createGame(seed) {
       state.keystonesPlaced += 1;
       say('Keystone set. The rim around it slows.', 3);
       sound('keystone');
+    } else if (id === SKY_ANCHOR) {
+      // R2: the crafted anchor is the wide brace — radius 12, twice a Keystone's reach.
+      state.skyAnchorsPlaced += 1;
+      say(`Sky Anchor set (+${SCORE.perSkyAnchor}). The rim holds across twelve blocks.`, 3.6);
+      sound('keystone');
+    } else if (id === JUMP_PAD) {
+      say('Jump-Pad set. Step on it to be thrown skyward.', 3.2);
+      sound('glimmer');
     } else if (id === SEEDLING) {
       trees.push({ x, y, z, timer: 6.5 + rng() * 2.5, stage: 0, height: 4 + Math.floor(rng() * 3) });
       say('A seedling takes root. Give it a moment.', 3);
@@ -218,6 +232,39 @@ export function createGame(seed) {
     return true;
   }
   game.placeAt = placeAt;
+
+  // R2 — crafting. Glimmer is the currency: Ochre drops Glimmer, and nothing drops raw Ochre, so
+  // both recipes spend Glimmer. One key press, one item; a failed press says what is missing.
+  function craftSkyAnchor() {
+    if (state.mode !== 'play') return false;
+    const have = state.inventory[GLIMMER] ?? 0;
+    if (have < CRAFT.skyAnchor) {
+      say(`A Sky Anchor needs ${CRAFT.skyAnchor} Glimmer — you have ${have}.`, 3);
+      return false;
+    }
+    state.inventory[GLIMMER] = have - CRAFT.skyAnchor;
+    state.inventory[SKY_ANCHOR] = (state.inventory[SKY_ANCHOR] ?? 0) + 1;
+    say('Sky Anchor crafted (hotbar slot 10, scroll wheel). +80 when set.', 4);
+    sound('keystone');
+    return true;
+  }
+
+  function craftJumpPad() {
+    if (state.mode !== 'play') return false;
+    const have = state.inventory[GLIMMER] ?? 0;
+    if (have < CRAFT.jumpPad) {
+      say(`A Jump-Pad needs ${CRAFT.jumpPad} Glimmer — you have ${have}.`, 3);
+      return false;
+    }
+    state.inventory[GLIMMER] = have - CRAFT.jumpPad;
+    state.inventory[JUMP_PAD] = (state.inventory[JUMP_PAD] ?? 0) + 1;
+    say('Jump-Pad crafted (hotbar slot 11, scroll wheel). Stand on it to launch.', 4);
+    sound('glimmer');
+    return true;
+  }
+
+  game.craftSkyAnchor = craftSkyAnchor;
+  game.craftJumpPad = craftJumpPad;
 
   // R2 — Night Mites. Mites are not blocks, so mining's raycast never sees them: they get their own
   // gaze test, their own movement over the surface, and a hard per-night cap on the damage they do.
@@ -371,11 +418,25 @@ export function createGame(seed) {
     return list;
   }
 
+  /** R2: crafted Sky Anchors brace a wide circle of their own, separate from the Keystones. */
+  function skyAnchorPositions() {
+    const list = [];
+    for (let y = 0; y < world.H; y += 1) {
+      for (let z = 0; z < world.D; z += 1) {
+        for (let x = 0; x < world.W; x += 1) {
+          if (world.get(x, y, z) === SKY_ANCHOR) list.push([x + 0.5, y + 0.5, z + 0.5]);
+        }
+      }
+    }
+    return list;
+  }
+
   function crumblePulse() {
     const rim = world.rimBlocks(rimBuffer);
     const total = rim.length / 3;
     if (total === 0) return;
     const braces = keystonePositions();
+    const anchors = skyAnchorPositions();
     const wanted = Math.min(CRUMBLE.pulseMax, CRUMBLE.pulseBase + Math.floor((state.day - 1) * CRUMBLE.pulsePerDay));
     let removed = 0;
 
@@ -401,8 +462,15 @@ export function createGame(seed) {
           break;
         }
       }
+      if (!braced) {
+        for (const a of anchors) {
+          if (Math.hypot(x + 0.5 - a[0], y + 0.5 - a[1], z + 0.5 - a[2]) <= CRUMBLE.skyAnchorRadius) {
+            braced = true;
+            break;
+          }
+        }
+      }
       if (braced && rng() < CRUMBLE.braceSlow) continue;
-
 
       let rooted = false;
       for (const grove of groves) {
@@ -492,6 +560,19 @@ export function createGame(seed) {
     if (player.pos[1] < -12) {
       lose('You stepped off the isle and the void took you.');
       return;
+    }
+
+    // R2: a Jump-Pad under the feet throws the player skyward, once a second.
+    state.padCooldown = Math.max(0, (state.padCooldown ?? 0) - dt);
+    const underX = Math.floor(player.pos[0]);
+    const underZ = Math.floor(player.pos[2]);
+    if (world.get(underX, Math.floor(player.pos[1] - 0.08), underZ) === JUMP_PAD
+      && state.padCooldown <= 0) {
+      player.vel[1] = JUMP_PAD_LAUNCH.velocity;
+      player.onGround = false;
+      state.padCooldown = JUMP_PAD_LAUNCH.cooldown;
+      spawnBurst(particles, underX, Math.floor(player.pos[1]) - 1, underZ, GLIMMER, 10, 3.4);
+      sound('jump');
     }
 
     growTrees(dt);

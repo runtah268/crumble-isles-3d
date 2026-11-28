@@ -1,5 +1,6 @@
 // Keyboard and pointer-lock mouse input. Clicks only become mine/place once the pointer is locked;
-// the first click on the canvas is what asks the browser for the lock.
+// the first click on the canvas is what asks the browser for the lock. R2: the hotbar is eleven slots
+// wide, so 0 jumps to slot 10 and the wheel cycles into the two crafted blocks.
 import { HOTBAR } from './blocks.js';
 import { PLAYER } from './config.js';
 
@@ -21,8 +22,8 @@ export function createInput(canvas, onSlot) {
   window.addEventListener('keydown', (event) => {
     if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
     keys.add(event.code);
-    const digit = /^Digit([1-9])$/.exec(event.code);
-    if (digit) select(Number(digit[1]) - 1);
+    const digit = /^Digit([0-9])$/.exec(event.code);
+    if (digit) select(digit[1] === '0' ? 9 : Number(digit[1]) - 1);
   });
   window.addEventListener('keyup', (event) => keys.delete(event.code));
   window.addEventListener('blur', () => {

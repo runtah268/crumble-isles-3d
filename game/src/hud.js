@@ -93,7 +93,7 @@ export function createHUD(game) {
     slots.push({ slot, count });
   }
 
-  el.goal.textContent = `Hold the isle for ${WIN_DAY} days`;
+  el.goal.textContent = `Hold the isle for ${WIN_DAY} days · C anchor · V jump-pad`;
 
   function setVisible(mode) {
     const over = mode === 'lost' || mode === 'won';

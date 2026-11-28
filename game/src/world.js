@@ -1,7 +1,8 @@
-// The isle itself: a voxel slab that floats in the void. Worldgen carves a wobbly disc, layers
-// Sod over Loam over Basalt, seeds Ochre and Glimmer seams, buries Keystones, and plants Heartwood
-// trees. Reads and writes are plain array access so mining and placing stay instant.
-import { ISLAND_RADIUS, ISLAND_TOP, WORLD_X, WORLD_Y, WORLD_Z } from './config.js';
+// R2: the isle itself, plus the sky-shards that float above it. Worldgen carves a wobbly disc,
+// layers Sod over Loam over Basalt, seeds Ochre and Glimmer seams, buries Keystones, plants
+// Heartwood trees, and hangs four small Glimmer islands 7-10 blocks over the isle: reachable with a
+// Jump-Pad, and deliberately outside the crumble (shard blocks are never rim picks).
+import { ISLAND_RADIUS, ISLAND_TOP, SHARD, WORLD_X, WORLD_Y, WORLD_Z } from './config.js';
 import { fbm2, mulberry32 } from './random.js';
 import {
   AIR, BASALT, CANOPY, GLIMMER, HEARTWOOD, KEYSTONE, LOAM, OCHRE, SOD, isDecaying, isSolid,
@@ -126,13 +127,58 @@ export function createWorld(seed) {
     planted += 1;
   }
 
-  // Recount surfaces after the seams and trees, then take the initial mass as the baseline.
+  // R2: sky-shards. A 3x3x2 leaf-and-heartwood shelf with a few Glimmer crystals on its top face,
+  // hung 7-10 blocks over the isle. They never crumble, so the reward for a Jump-Pad stays put.
+  const shards = [];
+  for (let i = 0; i < SHARD.count; i += 1) {
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      const angle = rng() * Math.PI * 2;
+      const radius = SHARD.minRadius + rng() * (SHARD.maxRadius - SHARD.minRadius);
+      const shardX = Math.round(cx + Math.cos(angle) * radius);
+      const shardZ = Math.round(cz + Math.sin(angle) * radius);
+      const baseY = SHARD.minY + Math.floor(rng() * (SHARD.maxY - SHARD.minY + 1));
+      if (shardX < 3 || shardZ < 3 || shardX > W - 4 || shardZ > D - 4) continue;
+      if (baseY + 1 >= H - 1) continue;
+      if (shards.some((s) => Math.hypot(s.x - shardX, s.z - shardZ) < 7)) continue;
+      for (let oy = 0; oy < 2; oy += 1) {
+        for (let ox = -1; ox <= 1; ox += 1) {
+          for (let oz = -1; oz <= 1; oz += 1) {
+            set(shardX + ox, baseY + oy, shardZ + oz, oy === 0 ? HEARTWOOD : CANOPY);
+          }
+        }
+      }
+      // Three to five Glimmer on distinct top cells, so every shard really holds that much.
+      const cells = [];
+      for (let ox = -1; ox <= 1; ox += 1) for (let oz = -1; oz <= 1; oz += 1) cells.push([ox, oz]);
+      for (let c = cells.length - 1; c > 0; c -= 1) {
+        const pick = Math.floor(rng() * (c + 1));
+        [cells[c], cells[pick]] = [cells[pick], cells[c]];
+      }
+      const crystals = 3 + Math.floor(rng() * 3);
+      for (let c = 0; c < crystals; c += 1) {
+        const [ox, oz] = cells[c];
+        set(shardX + ox, baseY + 1, shardZ + oz, GLIMMER);
+      }
+      shards.push({ x: shardX, y: baseY, z: shardZ });
+      break;
+    }
+  }
+
+  // Recount surfaces after the seams, trees and shards, then take the initial mass as the baseline.
   for (let z = 0; z < D; z += 1) for (let x = 0; x < W; x += 1) heights[x + W * z] = topAtRaw(x, z);
 
   solidCount = 0;
   for (let i = 0; i < blocks.length; i += 1) if (blocks[i] !== AIR) solidCount += 1;
 
   const spawn = { x: cx, y: topAt(Math.floor(cx), Math.floor(cz)) + 3, z: cz };
+
+  /** R2: true inside the shelf of a sky-shard (1 block of margin), so it is never a rim pick. */
+  function isShardBlock(x, y, z) {
+    for (const s of shards) {
+      if (Math.abs(x - s.x) <= 1 && Math.abs(z - s.z) <= 1 && y >= s.y && y <= s.y + 1) return true;
+    }
+    return false;
+  }
 
   return {
     seed,
@@ -141,6 +187,8 @@ export function createWorld(seed) {
     D,
     blocks,
     spawn,
+    shards,
+    isShardBlock,
     initialSolid: solidCount,
     get solidCount() { return solidCount; },
     index,
@@ -157,6 +205,7 @@ export function createWorld(seed) {
           for (let x = 0; x < W; x += 1) {
             const id = blocks[index(x, y, z)];
             if (id === AIR || !isDecaying(id)) continue;
+            if (isShardBlock(x, y, z)) continue;
             if (get(x + 1, y, z) === AIR || get(x - 1, y, z) === AIR
               || get(x, y, z + 1) === AIR || get(x, y, z - 1) === AIR) {
               out.push(x, y, z);

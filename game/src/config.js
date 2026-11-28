@@ -43,6 +43,9 @@ export const REACH = 6.5;
 // R2: crafting costs, the Sky Anchor's own brace radius, and the Jump-Pad launch. The pad's 26
 // blocks/s reach an apex ~14 blocks up, enough for a sky-shard from the lowest ground.
 export const CRAFT = { skyAnchor: 3, jumpPad: 4 };
+
+// R2: four small Glimmer shards hung over the isle, high enough that only a Jump-Pad reaches them.
+export const SHARD = { count: 4, minRadius: 10, maxRadius: 18, minY: 32, maxY: 35 };
 export const ANCHOR_BRACE = { radius: 12 };
 export const JUMP_PAD_LAUNCH = { velocity: 26, cooldown: 1 };
 export const MINE_COOLDOWN = 0.13;

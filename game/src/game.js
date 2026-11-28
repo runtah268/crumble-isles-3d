@@ -54,6 +54,7 @@ export function createGame(seed) {
   const groves = [];
   const grace = new Map();
   const rimBuffer = [];
+  const shardsFound = new Set();
   const key = (x, y, z) => `${x},${y},${z}`;
 
   const state = {
@@ -70,6 +71,7 @@ export function createGame(seed) {
     skyAnchorsPlaced: 0,
     mitesKilled: 0,
     padCooldown: 0,
+    shardsFound: 0,
     inventory: {},
     slot: 0,
     message: 'The isle is holding. For now.',
@@ -154,6 +156,8 @@ export function createGame(seed) {
     state.night = 0;
     state.nightOn = false;
     state.mites.length = 0;
+    state.shardsFound = 0;
+    shardsFound.clear();
     state.slot = 0;
     state.cause = '';
     state.shake = 0;
@@ -368,6 +372,23 @@ export function createGame(seed) {
     }
   }
 
+  // R2: the sky-shards. Reaching one for the first time is worth a call-out, not a score line — the
+  // Glimmer on it is the reward, and mining it is what pays.
+  function checkShards() {
+    for (const shard of world.shards) {
+      const id = `${shard.x},${shard.y},${shard.z}`;
+      if (shardsFound.has(id)) continue;
+      const dx = player.pos[0] - (shard.x + 0.5);
+      const dz = player.pos[2] - (shard.z + 0.5);
+      if (Math.hypot(dx, dz) > 3.2) continue;
+      if (Math.abs(player.pos[1] - (shard.y + 2)) > 2.5) continue;
+      shardsFound.add(id);
+      state.shardsFound += 1;
+      say('Sky-shard reached — its Glimmer is yours. Mine it before the rim takes the isle.', 3.6);
+      sound('glimmer');
+    }
+  }
+
   function growTrees(dt) {
     for (let i = trees.length - 1; i >= 0; i -= 1) {
       const tree = trees[i];
@@ -575,6 +596,7 @@ export function createGame(seed) {
       sound('jump');
     }
 
+    checkShards();
     growTrees(dt);
     updateMites(dt);
     if (state.integrity <= 0) {

@@ -1,6 +1,14 @@
-// A thin field of blocky clouds high above the void, built once from noise. The renderer drifts
-// the whole mesh sideways, so the sky changes without a per-frame rebuild.
+// R2: a thin field of blocky clouds high above the void, built once from noise. The renderer
+// drifts the whole mesh sideways, so the sky changes without a per-frame rebuild, and dims it with
+// cloudTint so the clouds do not glow white through a swarm night.
 import { fbm2 } from './random.js';
+
+/** How bright the cloud layer reads at a night level of 0 (day) to 1 (deep night). */
+export function cloudTint(night) {
+  const n = Math.max(0, Math.min(1, night));
+  const warm = 0.3 + 0.7 * (1 - n);
+  return [warm, warm, 0.32 + 0.68 * (1 - n)];
+}
 
 const CELL = 8;
 const SPAN = 30; // cells across each direction

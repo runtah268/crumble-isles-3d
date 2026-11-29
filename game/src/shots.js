@@ -1,8 +1,10 @@
-// The screenshot scenes behind ?shot=start|play|build|end&seed=N. Each one resets the isle from
-// the seed and paints a real frame of the real rules: a bridge under construction, a rim giving
-// way, a run's last moment. No screenshot is touched up; the state here is the game's own.
-import { CANOPY, GLIMMER, HEARTWOOD, KEYSTONE, PLANK, SEEDLING, SOD } from './blocks.js';
-import { spawnFall } from './particles.js';
+// The screenshot scenes behind ?shot=start|play|build|end|swarm|pad|anchor|won&seed=N. Each one
+// resets the isle from the seed and paints a real frame of the real rules: a bridge under
+// construction, a rim giving way, a run's last moment. R2 adds the swarm night, a Jump-Pad launch
+// toward a sky-shard, a Sky Anchor braced on the rim, and the winning stats screen. No screenshot is
+// touched up; the state here is the game's own.
+import { CANOPY, GLIMMER, HEARTWOOD, JUMP_PAD, KEYSTONE, PLANK, SEEDLING, SKY_ANCHOR, SOD } from './blocks.js';
+import { spawnBurst, spawnFall } from './particles.js';
 import { raycastBlock } from './player.js';
 
 function setBlock(game, x, y, z, id) {
@@ -52,6 +54,39 @@ function bite(game, x, z, depth, width) {
       }
     }
   }
+}
+
+/** The first solid column near (x, z) at isle level; used to hang a pad under a shard. */
+function landNearUnder(game, x, z, maxY, maxR = 6) {
+  for (let r = 0; r <= maxR; r += 1) {
+    for (let dx = -r; dx <= r; dx += 1) {
+      for (let dz = -r; dz <= r; dz += 1) {
+        const top = game.world.topAt(x + dx, z + dz);
+        if (top >= 20 && top <= maxY && game.world.get(x + dx, top, z + dz) !== 0) return { x: x + dx, z: z + dz, top };
+      }
+    }
+  }
+  return null;
+}
+
+/** A solid isle column under a shard (never the shard's own shelf), preferably a few blocks off. */
+function landNearBelow(game, shard) {
+  const near = landNearUnder(game, shard.x, shard.z, shard.y - 4, 2);
+  if (near) return near;
+  return landNearUnder(game, shard.x, shard.z, shard.y - 4, 7);
+}
+
+/** The first solid column near (x, z), spiralling outward; used to hang a pad under a shard. */
+function landNear(game, x, z, maxR = 4) {
+  for (let r = 0; r <= maxR; r += 1) {
+    for (let dx = -r; dx <= r; dx += 1) {
+      for (let dz = -r; dz <= r; dz += 1) {
+        const top = game.world.topAt(x + dx, z + dz);
+        if (top >= 20 && game.world.get(x + dx, top, z + dz) !== 0) return { x: x + dx, z: z + dz, top };
+      }
+    }
+  }
+  return null;
 }
 
 export function stageShot(name, game) {
@@ -119,6 +154,166 @@ export function stageShot(name, game) {
     bite(game, 42, 15, 5, 5);
     for (let i = 0; i < 12; i += 1) spawnFall(game.particles, 18 + i * 1.6, 22 - i * 0.9, 47 + i * 0.5, SOD);
     return { camera: cameraFrom([32 - 30, 20, 32 + 32], [32, 19, 32], 64) };
+  }
+
+  // R2 — a swarm night: the red sky, ten Mites on the surface, and the isle already bitten.
+  if (name === 'swarm') {
+    game.reset();
+    game.state.mode = 'play';
+    game.state.day = 3;
+    game.state.dayClock = 41;
+    game.state.integrity = 58;
+    game.state.mined = 64;
+    game.state.placed = 51;
+    game.state.treesGrown = 2;
+    game.state.keystonesPlaced = 3;
+    game.state.skyAnchorsPlaced = 1;
+    game.state.mitesKilled = 7;
+    game.state.dayClock = 41;
+    game.state.night = 1;
+    game.state.nightOn = true;
+    game.state.swarmNight = true;
+    game.state.swarm = 1;
+    game.spawnNight(true);
+    bite(game, 18, 43, 4, 5);
+    bite(game, 45, 21, 3, 4);
+    growTree(game, 26, 40, 5);
+    // Gather the swarm onto the near ground in front of the camera, so the pack reads at a glance.
+    for (let i = 0; i < game.mites.length; i += 1) {
+      const angle = -1.9 + (i / Math.max(1, game.mites.length - 1)) * 3.8;
+      const radius = 3 + (i % 4) * 2.1;
+      let ax = Math.round(36 + Math.cos(angle) * radius);
+      let az = Math.round(40 + Math.sin(angle) * radius);
+      let top = game.world.topAt(ax, az);
+      if (top < 1) {
+        ax = 35;
+        az = 38;
+        top = game.world.topAt(ax, az);
+      }
+      if (top < 1) continue;
+      game.mites[i].x = ax + 0.5;
+      game.mites[i].z = az + 0.5;
+      game.mites[i].y = top + 1;
+    }
+    game.state.message = 'The swarm comes — hold the isle!';
+    game.state.messageTime = 99;
+    return { camera: cameraFrom([45, 31.5, 50], [31, 26, 31], 74) };
+  }
+
+  // R2 — mid-launch off a Jump-Pad, looking up at the Glimmer on a sky-shard.
+  if (name === 'pad') {
+    game.reset();
+    game.state.mode = 'play';
+    game.state.day = 2;
+    game.state.dayClock = 46;
+    game.state.night = 1;
+    game.state.mitesKilled = 6;
+    game.state.mined = 38;
+    game.state.placed = 26;
+    // A shard with real isle under it, and a launch spot a few blocks to the side.
+    const shard = game.world.shards.find((s) => landNearBelow(game, s) !== null) ?? game.world.shards[0];
+    const spot = landNearBelow(game, shard) ?? { x: shard.x - 6, z: shard.z, top: game.world.topAt(shard.x - 6, shard.z) };
+    setBlock(game, spot.x, spot.top, spot.z, JUMP_PAD);
+    const rimDir = [shard.x - spot.x, shard.z - spot.z];
+    const rimLen = Math.hypot(rimDir[0], rimDir[1]) || 1;
+    setBlock(game, spot.x + Math.round(rimDir[0] / rimLen), spot.top, spot.z + Math.round(rimDir[1] / rimLen), GLIMMER);
+    for (let i = 0; i < 16; i += 1) spawnBurst(game.particles, spot.x, spot.top + 1 + i * 0.55, spot.z, GLIMMER, 1, 4.5);
+    const px = spot.x + 0.5;
+    const pz = spot.z + 0.5;
+    const py = spot.top + 1 + 7.5;
+    game.player.pos = [px, py, pz];
+    game.state.slot = 10;
+    game.state.inventory[JUMP_PAD] = 2;
+    game.state.inventory[SKY_ANCHOR] = 1;
+    game.state.message = 'Jump-Pad launch — 26 blocks/s, straight for the shard.';
+    game.state.messageTime = 99;
+    // Over-the-shoulder: the pad low in frame, the Glimmer shard up ahead.
+    const back = 5.5;
+    const eye = [px - (rimDir[0] / rimLen) * back, py + 1.2, pz - (rimDir[1] / rimLen) * back];
+    return { camera: cameraFrom(eye, [shard.x + 0.5, shard.y + 1.4, shard.z + 0.5], 70) };
+  }
+
+  // R2 — a crafted Sky Anchor set on the crumbling rim, its wide brace holding.
+  if (name === 'anchor') {
+    game.reset();
+    game.state.mode = 'play';
+    game.state.day = 2;
+    game.state.dayClock = 14;
+    game.state.integrity = 74;
+    game.state.mined = 47;
+    game.state.placed = 34;
+    game.state.treesGrown = 1;
+    // Walk the rim outward from the middle until a column hangs over the void.
+    let ax = 47;
+    let az = 33;
+    let bestEdge = -1;
+    for (let a = 0; a < 32; a += 1) {
+      const angle = (a / 32) * Math.PI * 2;
+      for (let r = 15; r < 24; r += 1) {
+        const x = Math.round(32 + Math.cos(angle) * r);
+        const z = Math.round(32 + Math.sin(angle) * r);
+        const t = game.world.topAt(x, z);
+        if (t < 20) continue;
+        if (game.world.topAt(x + Math.round(Math.cos(angle)), z + Math.round(Math.sin(angle))) >= 0) continue;
+        if (r > bestEdge) { bestEdge = r; ax = x; az = z; }
+        break;
+      }
+    }
+    const top = game.world.topAt(ax, az);
+    const outX = ax - 32;
+    const outZ = az - 32;
+    const outLen = Math.hypot(outX, outZ) || 1;
+    const inX = -Math.round(outX / outLen);
+    const inZ = -Math.round(outZ / outLen);
+    // A heartwood shelf under the Anchor, two Keystones flanking it, Glimmer at its foot.
+    const sideX = -inZ;
+    const sideZ = inX;
+    setBlock(game, ax, top, az, HEARTWOOD);
+    setBlock(game, ax + inX, top, az + inZ, HEARTWOOD);
+    setBlock(game, ax + sideX, top, az + sideZ, HEARTWOOD);
+    setBlock(game, ax - sideX, top, az - sideZ, HEARTWOOD);
+    setBlock(game, ax + sideX * 2, top + 1, az + sideZ * 2, KEYSTONE);
+    setBlock(game, ax - sideX * 2, top + 1, az - sideZ * 2, KEYSTONE);
+    setBlock(game, ax, top + 1, az, SKY_ANCHOR);
+    setBlock(game, ax + inX, top + 1, az + inZ, GLIMMER);
+    setBlock(game, ax + inX, top + 2, az + inZ, GLIMMER);
+    spawnBurst(game.particles, ax, top + 2.4, az, GLIMMER, 12, 3.6);
+    game.state.keystonesPlaced = 4;
+    game.state.skyAnchorsPlaced = 1;
+    game.state.slot = 9;
+    game.state.inventory[SKY_ANCHOR] = 2;
+    game.state.inventory[GLIMMER] = 4;
+    game.state.message = 'Sky Anchor set (+80). The rim holds across twelve blocks.';
+    game.state.messageTime = 99;
+    game.player.pos = [ax + inX * 3, top + 1, az + inZ * 3];
+    const eye = [
+      ax + (outX / outLen) * 6 + sideX * 3,
+      top + 4.2,
+      az + (outZ / outLen) * 6 + sideZ * 3,
+    ];
+    return { camera: cameraFrom(eye, [ax + 0.5, top + 1.7, az + 0.5], 60) };
+  }
+
+  // R2 — the winning stats screen after five held nights.
+  if (name === 'won') {
+    game.reset();
+    game.state.mode = 'won';
+    game.state.day = 6;
+    game.state.dayClock = 0;
+    game.state.integrity = 34;
+    game.state.mined = 88;
+    game.state.placed = 63;
+    game.state.treesGrown = 3;
+    game.state.keystonesPlaced = 3;
+    game.state.skyAnchorsPlaced = 2;
+    game.state.mitesKilled = 27;
+    game.state.brutesKilled = 4;
+    game.state.swarmSurvived = 2;
+    game.state.messageTime = 0;
+    growTree(game, 27, 36, 5);
+    growTree(game, 38, 28, 4);
+    setBlock(game, 42, game.world.topAt(42, 40) + 1, 40, SKY_ANCHOR);
+    return { camera: cameraFrom([32 - 31, 23, 32 + 33], [32, 20, 32], 64) };
   }
 
   // play: a first-person frame at the rim, with a bridge, a brace and debris in the air.

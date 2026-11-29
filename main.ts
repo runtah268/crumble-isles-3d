@@ -1,5 +1,9 @@
 // Crumble Isles 3D's hand-in program (Node 22, standard library only).
 //
+// R2: the run now spans five nights (Night Mites, swarm nights, crafted Sky Anchors and Jump-Pads,
+// sky-shards), and screenshots/ holds four staged frames of those features: the swarm at night, a
+// Jump-Pad launch toward a shard, a Sky Anchor braced on the rim, and the winning stats screen.
+//
 // The game itself is game/: plain static files, one index.html and its ES modules, a hand-written
 // WebGL renderer and no network request. This program copies game/ and screenshots/ beside it into
 // /output and writes /output/dossier.json with the kit's buildDossier, exactly the artifact the

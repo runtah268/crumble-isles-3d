@@ -3,7 +3,7 @@
 // Heartwood trees, and hangs four small Glimmer islands 7-10 blocks over the isle: reachable with a
 // Jump-Pad, and deliberately outside the crumble (shard blocks are never rim picks).
 import { ISLAND_RADIUS, ISLAND_TOP, SHARD, WORLD_X, WORLD_Y, WORLD_Z } from './config.js';
-import { fbm2, mulberry32 } from './random.js';
+import { fbm2, mulberry32, shuffle } from './random.js';
 import {
   AIR, BASALT, CANOPY, GLIMMER, HEARTWOOD, KEYSTONE, LOAM, OCHRE, SOD, isDecaying, isSolid,
 } from './blocks.js';
@@ -150,10 +150,7 @@ export function createWorld(seed) {
       // Three to five Glimmer on distinct top cells, so every shard really holds that much.
       const cells = [];
       for (let ox = -1; ox <= 1; ox += 1) for (let oz = -1; oz <= 1; oz += 1) cells.push([ox, oz]);
-      for (let c = cells.length - 1; c > 0; c -= 1) {
-        const pick = Math.floor(rng() * (c + 1));
-        [cells[c], cells[pick]] = [cells[pick], cells[c]];
-      }
+      shuffle(rng, cells);
       const crystals = 3 + Math.floor(rng() * 3);
       for (let c = 0; c < crystals; c += 1) {
         const [ox, oz] = cells[c];

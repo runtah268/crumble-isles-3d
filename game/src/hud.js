@@ -136,9 +136,11 @@ export function createHUD(game) {
     const ss = String(Math.floor(clock % 60)).padStart(2, '0');
     const night = (state.night ?? 0) >= 0.5;
     const swarm = night && state.swarmNight;
+    // A won run ends on the sixth dawn; the clock reads the five days that were held.
+    const shownDay = mode === 'won' ? Math.min(state.day, WIN_DAY) : state.day;
     el.clock.innerHTML = night
-      ? `<b>Day ${state.day}</b> · ${swarm ? 'swarm' : 'night'} · ${mm}:${ss}`
-      : `<b>Day ${state.day}</b> · ${mm}:${ss}`;
+      ? `<b>Day ${shownDay}</b> · ${swarm ? 'swarm' : 'night'} · ${mm}:${ss}`
+      : `<b>Day ${shownDay}</b> · ${mm}:${ss}`;
     el.clock.classList.toggle('night', night);
     el.clock.classList.toggle('swarm', Boolean(swarm));
 

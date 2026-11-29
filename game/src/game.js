@@ -280,6 +280,8 @@ export function createGame(seed) {
 
   game.craftSkyAnchor = craftSkyAnchor;
   game.craftJumpPad = craftJumpPad;
+  /** R2: stage a night without waiting 37 s (the screenshot scenes use this). */
+  game.spawnNight = (swarm = false) => spawnNightMites(swarm);
 
   // R2 — Night Mites. Mites are not blocks, so mining's raycast never sees them: they get their own
   // gaze test, their own movement over the surface, and a hard per-night cap on the damage they do.
@@ -381,8 +383,12 @@ export function createGame(seed) {
           m.y = top + 1;
         }
       }
+      // The bite is a 3D reach check: a Mite standing on a tower does not chew through the block
+      // above the player's head, it has to get to them.
       const cap = m.brute ? MITE.bruteBites : MITE.bitesPerNight;
-      if (dist < MITE.biteRange && m.cooldown <= 0 && m.bites < cap) {
+      const bodyY = player.pos[1] + 0.9;
+      const vertical = bodyY - (m.y + (m.brute ? 0.9 : 0.45));
+      if (Math.hypot(dist, vertical) < MITE.biteRange && m.cooldown <= 0 && m.bites < cap) {
         m.bites += 1;
         m.cooldown = MITE.biteCooldown;
         addIntegrity(-(m.brute ? MITE.bruteDamage : MITE.biteDamage));

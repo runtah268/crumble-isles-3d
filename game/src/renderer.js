@@ -3,7 +3,7 @@
 // a drifting cloud layer, the targeted block's wireframe, blocky debris and the glowing Mites.
 import { CHUNK, NIGHT_PALETTE, PALETTE, SWARM_PALETTE } from './config.js';
 import { buildChunkMesh } from './mesher.js';
-import { buildCloudMesh } from './clouds.js';
+import { buildCloudMesh, cloudTint } from './clouds.js';
 import { makeAtlas } from './textures.js';
 import { lookAt, mat4, perspective } from './mat4.js';
 
@@ -154,7 +154,6 @@ function program(gl, vs, fs) {
   return p;
 }
 
-const CLOUD_TINT = [1.0, 1.0, 1.0];
 
 /** R2: a colour lerp and the sky palette for the current night level (0 day, 1 deep night). */
 function mixColor(a, b, t) {
@@ -412,11 +411,7 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(chunkLoc.view, false, viewer);
     gl.uniform3f(chunkLoc.offset, (time * 0.65) % 240, 0, 0);
     gl.uniform1f(chunkLoc.alpha, 0.72);
-    gl.uniform3fv(chunkLoc.tint, [
-      CLOUD_TINT[0] * (0.3 + 0.7 * (1 - colors.night)),
-      CLOUD_TINT[1] * (0.3 + 0.7 * (1 - colors.night)),
-      CLOUD_TINT[2] * (0.32 + 0.68 * (1 - colors.night)),
-    ]);
+    gl.uniform3fv(chunkLoc.tint, cloudTint(colors.night));
     gl.bindBuffer(gl.ARRAY_BUFFER, cloudMesh.buffer);
     bindChunkAttribs();
     gl.drawArrays(gl.TRIANGLES, 0, cloudMesh.count);

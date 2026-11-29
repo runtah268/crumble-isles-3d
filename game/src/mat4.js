@@ -1,4 +1,6 @@
-// Just enough 4x4 matrix math for a first-person camera: no library, no allocations per frame.
+// R2: just enough 4x4 matrix math for a first-person camera: no library, no allocations per frame.
+// The camera's up is always world up — Crumble Isles never flips gravity, so lookAt stays this simple
+// no matter how dark the sky above the isle gets.
 
 export function mat4() {
   return new Float32Array(16);

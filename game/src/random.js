@@ -1,5 +1,6 @@
-// Deterministic randomness: a small PRNG plus lattice value noise, so a seed always rebuilds
-// the same isle and the same screenshot scenes. No Math.random outside texture grain.
+// R2: deterministic randomness: a small PRNG plus lattice value noise, so a seed always rebuilds
+// the same isle, the same sky-shard crystals and the same screenshot scenes. No Math.random
+// outside texture grain.
 
 /** mulberry32: a fast, seedable 32-bit generator returning floats in [0, 1). */
 export function mulberry32(seed) {
@@ -57,6 +58,15 @@ export function fbm2(seed, x, y, octaves = 3) {
 /** Pick one element of an array with a seeded generator. */
 export function pick(rng, items) {
   return items[Math.floor(rng() * items.length) % items.length];
+}
+
+/** R2: a seeded in-place Fisher-Yates shuffle, so shards scatter their Glimmer the same way twice. */
+export function shuffle(rng, items) {
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
 }
 
 /** Clamp helper used by physics and the camera. */

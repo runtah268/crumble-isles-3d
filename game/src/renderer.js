@@ -262,7 +262,7 @@ export function createRenderer(canvas) {
 
   const partBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, partBuffer);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(6 * 9 * 220), gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(6 * 9 * 320), gl.DYNAMIC_DRAW);
 
   const proj = mat4();
   const view = mat4();
@@ -459,7 +459,7 @@ export function createRenderer(canvas) {
 
   function drawParticles(particles, projector, viewer, right, up, colors) {
     if (!particles || particles.length === 0) return;
-    const max = Math.min(particles.length, 220);
+    const max = Math.min(particles.length, 320);
     const data = new Float32Array(max * 54);
     let o = 0;
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];

@@ -8,7 +8,7 @@ import {
   CANOPY, GLIMMER, HEARTWOOD, JUMP_PAD, KEYSTONE, PLANK, SEEDLING, SKY_ANCHOR, SOD,
 } from './blocks.js';
 import { PLAYER } from './config.js';
-import { spawnBurst, spawnFall, spawnRain } from './particles.js';
+import { spawnBurst, spawnFall } from './particles.js';
 import { raycastBlock } from './player.js';
 
 function setBlock(game, x, y, z, id) {
@@ -308,18 +308,29 @@ export function stageShot(name, game) {
     game.state.mined = 36;
     game.state.placed = 18;
     game.state.treesGrown = 1;
+    // Find a flat patch of the belly: the lowest solid cell of each column, all at one depth, so a
+    // cluster of Glimmer reads as one seam instead of a single floating block.
+    const lowAt = (x, z) => {
+      const top = game.world.topAt(x, z);
+      if (top < 1) return -1;
+      for (let y = 0; y <= top; y += 1) if (game.world.get(x, y, z) !== 0) return y;
+      return -1;
+    };
     let pick = null;
-    for (let z = 2; z < game.world.D - 2 && !pick; z += 1) {
-      for (let x = 2; x < game.world.W - 2 && !pick; x += 1) {
+    for (let z = 8; z < game.world.D - 8 && !pick; z += 1) {
+      for (let x = 8; x < game.world.W - 8 && !pick; x += 1) {
         const radius = Math.hypot(x + 0.5 - 32, z + 0.5 - 32);
-        if (radius < 6 || radius > 16) continue;
-        const top = game.world.topAt(x, z);
-        if (top < 1) continue;
-        let low = -1;
-        for (let y = 0; y <= top; y += 1) {
-          if (game.world.get(x, y, z) !== 0) { low = y; break; }
+        if (radius < 8 || radius > 14) continue;
+        const low = lowAt(x, z);
+        if (low < 5 || low > 14) continue;
+        const patch = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1], [1, -1]];
+        let flat = true;
+        for (const [ox, oz] of patch) {
+          const l = lowAt(x + ox, z + oz);
+          if (l < 0 || Math.abs(l - low) > 1) { flat = false; break; }
         }
-        if (low >= 4 && game.world.get(x, low, z) === GLIMMER) pick = { x, z, low };
+        if (!flat) continue;
+        pick = { x, z, low, patch: patch.map(([ox, oz]) => [x + ox, lowAt(x + ox, z + oz), z + oz]) };
       }
     }
     if (pick) {
@@ -331,10 +342,28 @@ export function stageShot(name, game) {
       game.player.pos = [px, py, pz];
       game.player.vel = [0, 0, 0];
       game.player.onGround = true;
-      for (let i = 0; i < 18; i += 1) spawnBurst(game.particles, pick.x, pick.low - 0.2, pick.z, GLIMMER, 1, 1.6);
+      // The whole belly patch is Glimmer, so the underside glows across the frame.
+      for (const [x, y, z] of pick.patch) setBlock(game, x, y, z, GLIMMER);
+      // Sparks hanging off the underside, thickest at the seam the camera is pointed at.
+      for (let i = 0; i < 40; i += 1) {
+        const [x, y, z] = pick.patch[i % pick.patch.length];
+        game.particles.push({
+          x: x + 0.15 + Math.random() * 0.7,
+          y: y - 0.05 - Math.random() * 0.4,
+          z: z + 0.15 + Math.random() * 0.7,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          life: 99,
+          size: 0.018 + Math.random() * 0.026,
+          color: i % 4 === 0 ? [0.86, 1, 1] : [0.36, 0.9, 0.95],
+        });
+      }
       game.state.message = "Flipped — triple Glimmer on the isle's belly.";
       game.state.messageTime = 99;
-      return { camera: cameraFrom([px, py + 1.2, pz + 4], [px, pick.low + 1, pz], 70) };
+      // Low and close under the seam, looking up at it: the Glimmer fills the centre of frame.
+      const eye = [px + 2.3, pick.low - 2.5, pz + 2.5];
+      return { camera: cameraFrom(eye, [px + 0.5, pick.low - 0.1, pz + 0.5], 64) };
     }
     return { camera: cameraFrom([32, 2, 60], [32, 12, 32], 70) };
   }
@@ -354,49 +383,160 @@ export function stageShot(name, game) {
     game.state.storm = 1;
     game.state.stormOn = true;
     game.state.stormStrikes = 3;
+    // Choose the rim edge with the clearest inward space: the strike wants a sky-backed rim, not a
+    // wall of canopy behind the lens.
     let sx = 47;
     let sz = 33;
     let stop = game.world.topAt(sx, sz);
-    for (let angle = 0; angle < Math.PI * 2; angle += 0.2) {
-      for (let r = 16; r < 24; r += 1) {
+    let clearest = Infinity;
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.12) {
+      let rim = null;
+      for (let r = 10; r < 30; r += 1) {
         const x = Math.round(32 + Math.cos(angle) * r);
         const z = Math.round(32 + Math.sin(angle) * r);
-        const t = game.world.topAt(x, z);
-        if (t < 20) continue;
-        const ox = Math.round(Math.cos(angle));
-        const oz = Math.round(Math.sin(angle));
-        if (game.world.topAt(x + ox, z + oz) >= 0) break;
-        sx = x;
-        sz = z;
-        stop = t;
-        break;
+        const top = game.world.topAt(x, z);
+        if (top >= 0) rim = { x, z, top };
       }
+      if (!rim || rim.top < 20) continue;
+      const ox = Math.cos(angle);
+      const oz = Math.sin(angle);
+      if (game.world.topAt(rim.x + Math.round(ox), rim.z + Math.round(oz)) >= 0) continue;
+      const ex = Math.round(rim.x - ox * 6.5);
+      const ez = Math.round(rim.z - oz * 6.5);
+      let clutter = 0;
+      for (let bx = -5; bx <= 5; bx += 1) {
+        for (let bz = -5; bz <= 5; bz += 1) {
+          for (let by = 1; by <= 6; by += 1) {
+            if (game.world.get(ex + bx, rim.top + by, ez + bz) !== 0) clutter += 1;
+          }
+        }
+      }
+      if (clutter < clearest) { clearest = clutter; sx = rim.x; sz = rim.z; stop = rim.top; }
     }
     setBlock(game, sx, stop, sz, SKY_ANCHOR);
     setBlock(game, sx - 2, stop, sz, KEYSTONE);
     setBlock(game, sx + 2, stop, sz, KEYSTONE);
-    spawnBurst(game.particles, sx, stop, sz, SKY_ANCHOR, 22, 2.6);
+    spawnBurst(game.particles, sx, stop, sz, SKY_ANCHOR, 16, 2.6);
     const outX = sx - 32;
     const outZ = sz - 32;
     const outLen = Math.hypot(outX, outZ) || 1;
     const outNX = outX / outLen;
     const outNZ = outZ / outLen;
-    // Rain in front of the camera, over the void beyond the braced edge, so the streaks read.
-    for (let i = 0; i < 260; i += 1) {
-      const ahead = 4 + Math.random() * 24;
-      const side = (Math.random() - 0.5) * 34;
-      spawnRain(
-        game.particles,
-        sx + outNX * ahead - outNZ * side,
-        stop + 1 + Math.random() * 13,
-        sz + outNZ * ahead + outNX * side,
-      );
+    const strikeX = sx + 0.5;
+    const strikeZ = sz + 0.5;
+    // The bolt itself, caught at the instant it lands on the braced Anchor. A sharp piecewise path
+    // keeps it jagged, and enough overlapping quads keep the column unbroken. It goes in first so a
+    // crowded particle buffer can never clip it.
+    const knots = [
+      [0, 0.2], [0.14, -1.5], [0.28, 1.2], [0.43, -0.6],
+      [0.58, 1.7], [0.73, -0.9], [0.87, 0.8], [1, 0.1],
+    ];
+    const jag = (t) => {
+      for (let i = 1; i < knots.length; i += 1) {
+        if (t <= knots[i][0]) {
+          const [t0, o0] = knots[i - 1];
+          const [t1, o1] = knots[i];
+          return o0 + (o1 - o0) * ((t - t0) / (t1 - t0));
+        }
+      }
+      return 0;
+    };
+    for (let i = 0; i <= 140; i += 1) {
+      const t = i / 140;
+      game.particles.push({
+        x: strikeX + jag(t) + (Math.random() - 0.5) * 0.06,
+        y: stop + 19.5 - t * 18.3,
+        z: strikeZ + jag(t * 0.83 + 0.07) * 0.7 + (Math.random() - 0.5) * 0.06,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 99,
+        size: 0.055 + (i % 3) * 0.012,
+        color: i % 4 === 0 ? [0.8, 0.9, 1] : [1, 0.98, 0.9],
+      });
+    }
+    // Two short forks peeling off the main channel.
+    for (const [start, dir] of [[0.34, 1], [0.6, -1]]) {
+      for (let i = 1; i <= 12; i += 1) {
+        const t = start - i * 0.011;
+        game.particles.push({
+          x: strikeX + jag(t) + dir * i * 0.11,
+          y: stop + 19.5 - t * 18.3,
+          z: strikeZ + jag(t * 0.83 + 0.07) * 0.7 + dir * i * 0.04,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          life: 99,
+          size: 0.05,
+          color: [0.86, 0.94, 1],
+        });
+      }
+    }
+    // The white burst at the Anchor's head: a small hot core ringed by brighter sparks.
+    for (let i = 0; i < 4; i += 1) {
+      game.particles.push({
+        x: strikeX + (Math.random() - 0.5) * 0.4,
+        y: stop + 1.5 + Math.random() * 0.6,
+        z: strikeZ + (Math.random() - 0.5) * 0.4,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 99,
+        size: 0.12 + Math.random() * 0.04,
+        color: [1, 0.99, 0.94],
+      });
+    }
+    for (let i = 0; i < 20; i += 1) {
+      const angle = (i / 20) * Math.PI * 2;
+      const spread = 0.4 + Math.random() * 1.3;
+      game.particles.push({
+        x: strikeX + Math.cos(angle) * spread,
+        y: stop + 1.3 + Math.random() * 1.6,
+        z: strikeZ + Math.sin(angle) * spread,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 99,
+        size: 0.04 + Math.random() * 0.04,
+        color: i % 3 === 0 ? [1, 1, 1] : [0.78, 0.9, 1],
+      });
     }
     game.state.message = 'A brace held the lightning.';
     game.state.messageTime = 99;
-    // Stand inside the rim and look out over the braced edge: the storm sky fills the top of frame.
-    const eye = [sx - (outX / outLen) * 4, stop + 5, sz - (outZ / outLen) * 4];
-    return { camera: cameraFrom(eye, [sx + (outX / outLen) * 5, stop + 0.5, sz + (outZ / outLen) * 5], 70) };
+    // Stand inside the rim and look up over the braced edge: the storm sky, the bolt and the rain
+    // own the frame, with the rim and its Anchor along the bottom third.
+    const eyeX = sx - outNX * 6.5;
+    const eyeZ = sz - outNZ * 6.5;
+    const eyeY = Math.max(stop + 2.0, game.world.topAt(Math.floor(eyeX), Math.floor(eyeZ)) + 1.7);
+    const eye = [eyeX, eyeY, eyeZ];
+    const camera = cameraFrom(eye, [sx + outNX * 5.5, eyeY + 2.1, sz + outNZ * 5.5], 74);
+    // Rain streaks in front of the lens: each drop is a short vertical smear of small quads rather
+    // than a single dot, so the downpour reads against the dark sky.
+    const fwdX = Math.sin(camera.yaw);
+    const fwdZ = -Math.cos(camera.yaw);
+    const rightX = Math.cos(camera.yaw);
+    const rightZ = Math.sin(camera.yaw);
+    for (let i = 0; i < 52; i += 1) {
+      const ahead = 2 + Math.random() * 14;
+      const side = (Math.random() - 0.5) * 16;
+      const rx = eye[0] + fwdX * ahead + rightX * side;
+      const rz = eye[2] + fwdZ * ahead + rightZ * side;
+      const ry = stop + 1.5 + Math.random() * 15;
+      for (let k = 0; k < 2; k += 1) {
+        game.particles.push({
+          x: rx - k * 0.05,
+          y: ry + k * 0.7,
+          z: rz,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          life: 99,
+          size: 0.035,
+          color: [0.68, 0.76, 0.94],
+        });
+      }
+    }
+    return { camera };
   }
 
   // R3 — a dug shaft: the player a few blocks from a golden Ancient Relic in the basalt.

@@ -4,16 +4,19 @@
 // or by integrity reaching zero; survive five days to win. R2's sky-shards are scored through a
 // per-run Set, so a shard already reached can never be counted twice.
 import {
-  CRAFT, CRUMBLE, DAY_SECONDS, INTEGRITY, ISLAND_RADIUS, JUMP_PAD_LAUNCH, MINE_COOLDOWN, MITE,
-  NIGHT, PLACE_COOLDOWN, REACH, SCORE, SWARM_DAYS, WIN_DAY,
+  CRAFT, CRUMBLE, DAY_SECONDS, FLIP, HEART as HEART_RULES, INTEGRITY, ISLAND_RADIUS,
+  JUMP_PAD_LAUNCH, MINE_COOLDOWN, MITE, NIGHT, PLACE_COOLDOWN, PLAYER, REACH, SCORE, STORM,
+  SWARM_DAYS, WIN_DAY,
 } from './config.js';
 import {
-  AIR, CANOPY, GLIMMER, HEARTWOOD, HOTBAR, JUMP_PAD, KEYSTONE, OCHRE, SEEDLING, SKY_ANCHOR, SOD,
-  blockDef, isTargetable,
+  AIR, CANOPY, GLIMMER, HEART, HEARTWOOD, HOTBAR, JUMP_PAD, KEYSTONE, OCHRE, RELIC, SEEDLING,
+  SKY_ANCHOR, SOD, blockDef, isTargetable,
 } from './blocks.js';
 import { createWorld } from './world.js';
 import { aimAt, blockIntersectsPlayer, createPlayer, raycastBlock, updatePlayer } from './player.js';
-import { createParticles, spawnBurst, spawnFall, spawnMiteBurst, updateParticles } from './particles.js';
+import {
+  createParticles, spawnBurst, spawnFall, spawnMiteBurst, spawnRain, updateParticles,
+} from './particles.js';
 import { mulberry32 } from './random.js';
 
 const BEST_KEY = 'crumble-isles-best';
@@ -56,6 +59,8 @@ export function createGame(seed) {
   const grace = new Map();
   const rimBuffer = [];
   const shardsFound = new Set();
+  // R3: one compass call-out per buried relic, so the hint never repeats.
+  const hintedRelics = new Set();
   const key = (x, y, z) => `${x},${y},${z}`;
 
   const state = {
@@ -75,6 +80,27 @@ export function createGame(seed) {
     swarmSurvived: 0,
     padCooldown: 0,
     shardsFound: 0,
+    // R3: the flip state. flipOrigin remembers the top-side footing to return to.
+    flipped: false,
+    flipOrigin: null,
+    flipCooldown: 0,
+    bellySeen: false,
+    bellyMined: 0,
+    // R3: buried relics, and the Heart that drinks Glimmer to heal and shield the isle.
+    relicsFound: 0,
+    heartFed: 0,
+    heartShield: 0,
+    heartHinted: false,
+    heartPulseT: 0,
+    shieldAbsorbed: 0,
+    stormBraced: 0,
+    // R3: the day-three storm front.
+    storm: 0,
+    stormOn: false,
+    stormTimer: 0,
+    stormStrikes: 0,
+    stormBraceToast: false,
+    stormsSurvived: 0,
     inventory: {},
     slot: 0,
     message: 'The isle is holding. For now.',
@@ -132,7 +158,10 @@ export function createGame(seed) {
       + state.skyAnchorsPlaced * SCORE.perSkyAnchor
       + state.mitesKilled * SCORE.perMite
       + state.brutesKilled * SCORE.perBrute
-      + state.swarmSurvived * SCORE.perSwarmNight;
+      + state.swarmSurvived * SCORE.perSwarmNight
+      + state.relicsFound * SCORE.perRelic
+      + state.heartFed * SCORE.perHeart
+      + state.stormsSurvived * SCORE.perStorm;
   }
 
   function edit(x, y, z, id) {
@@ -162,6 +191,26 @@ export function createGame(seed) {
     state.brutesKilled = 0;
     state.swarmSurvived = 0;
     state.padCooldown = 0;
+    state.flipped = false;
+    state.flipOrigin = null;
+    state.flipCooldown = 0;
+    state.bellySeen = false;
+    state.bellyMined = 0;
+    state.relicsFound = 0;
+    state.heartFed = 0;
+    state.heartShield = 0;
+    state.heartHinted = false;
+    state.heartPulseT = 0;
+    state.shieldAbsorbed = 0;
+    state.stormBraced = 0;
+    state.storm = 0;
+    state.stormOn = false;
+    state.stormTimer = 0;
+    state.stormStrikes = 0;
+    state.stormBraceToast = false;
+    state.stormsSurvived = 0;
+    hintedRelics.clear();
+    player.flipped = false;
     state.night = 0;
     state.nightOn = false;
     state.swarm = 0;
@@ -175,9 +224,11 @@ export function createGame(seed) {
     state.crumbleClock = 0;
     state.mineCooldown = 0;
     state.placeCooldown = 0;
+    // R3: one opening briefing that names the whole loop, the storm and the two sides of the isle.
     state.message = 'Hold the isle for 5 days. Keystones brace the rim, Heartwood heals it, '
-      + 'C crafts a Sky Anchor, V a Jump-Pad — and the Mites come out after dusk.';
-    state.messageTime = 7;
+      + 'C crafts a Sky Anchor, V a Jump-Pad, G flips you under the isle, E feeds the Heart '
+      + '(5 Glimmer) — a storm comes on day 3, relics sleep below, and the Mites come out after dusk.';
+    state.messageTime = 8;
     particles.length = 0;
     trees.length = 0;
     groves.length = 0;
@@ -205,6 +256,24 @@ export function createGame(seed) {
     sound(id === GLIMMER ? 'glimmer' : 'mine');
     if (id === OCHRE) say('An Ochre seam splits open: Glimmer!', 2.4);
     if (id === KEYSTONE) say('A Keystone recovered. It will brace the rim.', 2.6);
+    // R3: belly economics. Glimmer and Ochre mined while flipped pay three Glimmer in total, but
+    // the isle takes double wear for every block taken from its underside.
+    if (state.flipped && (id === GLIMMER || id === OCHRE)) {
+      state.inventory[GLIMMER] = (state.inventory[GLIMMER] ?? 0) + 2;
+      addIntegrity(-INTEGRITY.mine);
+      state.bellyMined += 1;
+      if (!state.bellySeen) {
+        state.bellySeen = true;
+        say('Belly Glimmer — triple yield, double wear.', 3.6);
+      }
+    }
+    // R3: an Ancient Relic pays out five Glimmer in total and its own score line.
+    if (id === RELIC) {
+      state.inventory[GLIMMER] = (state.inventory[GLIMMER] ?? 0) + 4;
+      state.relicsFound += 1;
+      say(`Ancient Relic unearthed (+${SCORE.perRelic})! Five Glimmer recovered.`, 4);
+      sound('glimmer');
+    }
     return true;
   }
   game.mineBlock = mineBlock;
@@ -281,6 +350,118 @@ export function createGame(seed) {
 
   game.craftSkyAnchor = craftSkyAnchor;
   game.craftJumpPad = craftJumpPad;
+
+  // R3 — the Flip. G drops the player under the isle at their own column, standing on the belly;
+  // G again puts them back on the top at the spot they left from. No camera roll: the flip reads
+  // through the world, with the isle hanging overhead and the belly Glimmer glowing above.
+  function toggleFlip() {
+    if (state.mode !== 'play' || state.flipCooldown > 0) return false;
+    const fx = Math.floor(player.pos[0]);
+    const fz = Math.floor(player.pos[2]);
+    if (!state.flipped) {
+      const top = world.topAt(fx, fz);
+      if (top < 8) {
+        say('No isle below to flip under — move inward.', 3);
+        return false;
+      }
+      let low = -1;
+      for (let y = 0; y <= top; y += 1) if (world.isSolidAt(fx, y, fz)) { low = y; break; }
+      if (low < 0) return false;
+      state.flipOrigin = { x: player.pos[0], y: player.pos[1], z: player.pos[2] };
+      player.pos = [fx + 0.5, low - PLAYER.height - 0.01, fz + 0.5];
+      player.vel = [0, 0, 0];
+      state.flipped = true;
+      state.flipCooldown = FLIP.cooldown;
+      say("Flipped — the isle's belly is yours. Glimmer pays triple down here.", 4);
+      sound('flip');
+      return true;
+    }
+    const origin = state.flipOrigin;
+    const top = origin ? world.topAt(Math.floor(origin.x), Math.floor(origin.z)) : -1;
+    if (origin && top >= 0) player.pos = [origin.x, top + 1, origin.z];
+    else player.pos = [world.spawn.x, world.spawn.y, world.spawn.z];
+    player.vel = [0, 0, 0];
+    state.flipped = false;
+    state.flipCooldown = FLIP.cooldown;
+    say('Back on top — the isle held while you were below.', 3.6);
+    sound('flip');
+    return true;
+  }
+  game.toggleFlip = toggleFlip;
+
+  // R3 — the Heart of the Isle. Stand within three blocks and press E with five Glimmer: the Heart
+  // heals the isle and banks one lightning shield (up to three). It cannot be mined, only fed.
+  function feedHeart() {
+    if (state.mode !== 'play') return false;
+    const heart = world.heart;
+    if (!heart) return false;
+    const dist = Math.hypot(
+      player.pos[0] - (heart.x + 0.5),
+      player.pos[1] + 0.9 - (heart.y + 0.5),
+      player.pos[2] - (heart.z + 0.5),
+    );
+    if (dist > HEART_RULES.range + 1) {
+      say('Stand closer to the Heart — it is three blocks deep.', 3);
+      return false;
+    }
+    const have = state.inventory[GLIMMER] ?? 0;
+    if (have < HEART_RULES.cost) {
+      say(`The Heart hungers — ${HEART_RULES.cost} Glimmer to feed.`, 3);
+      return false;
+    }
+    state.inventory[GLIMMER] = have - HEART_RULES.cost;
+    state.heartFed += 1;
+    addIntegrity(HEART_RULES.integrity);
+    state.heartShield = Math.min(HEART_RULES.maxShield, state.heartShield + 1);
+    say(`The Heart drinks deep (+${HEART_RULES.integrity} integrity, +1 shield).`, 3.8);
+    sound('heart');
+    spawnBurst(particles, heart.x, heart.y, heart.z, HEART, 14, 2.6);
+    return true;
+  }
+  game.feedHeart = feedHeart;
+
+  /** R3: the nearest undug relic inside eight blocks, announced once. */
+  function checkRelicHints() {
+    // Never talk over a fresh call-out (dusk, a storm, a feed); the hint can wait a moment.
+    if (state.messageTime > 1.5) return;
+    let best = null;
+    let bestDist = Infinity;
+    for (const r of world.relics) {
+      const id = key(r.x, r.y, r.z);
+      if (hintedRelics.has(id)) continue;
+      if (world.get(r.x, r.y, r.z) !== RELIC) continue;
+      const dist = Math.hypot(player.pos[0] - (r.x + 0.5), player.pos[2] - (r.z + 0.5));
+      if (dist > 8 || dist >= bestDist) continue;
+      best = r;
+      bestDist = dist;
+    }
+    if (!best) return;
+    hintedRelics.add(key(best.x, best.y, best.z));
+    say('Something glints below — dig down.', 3.4);
+    sound('glimmer');
+  }
+
+  /** R3: first deep dig warns that the Heart is under the isle; then it pulses while you are near. */
+  function updateHeart(dt) {
+    const heart = world.heart;
+    if (!heart) return;
+    if (!state.heartHinted && state.messageTime <= 1.5) {
+      const top = world.topAt(Math.floor(player.pos[0]), Math.floor(player.pos[2]));
+      if (top >= 0 && player.pos[1] <= top - 2) {
+        state.heartHinted = true;
+        say('Something warm pulses below — the Heart of the isle.', 4);
+      }
+    }
+    state.heartPulseT += dt;
+    if (state.heartPulseT < 2) return;
+    state.heartPulseT = 0;
+    const dist = Math.hypot(
+      player.pos[0] - (heart.x + 0.5),
+      player.pos[1] + 0.9 - (heart.y + 0.5),
+      player.pos[2] - (heart.z + 0.5),
+    );
+    if (dist <= 12) spawnBurst(particles, heart.x, heart.y, heart.z, HEART, 1, 1.2);
+  }
   /** R2: stage a night without waiting 37 s (the screenshot scenes use this). */
   game.spawnNight = (swarm = false) => spawnNightMites(swarm);
 
@@ -480,6 +661,17 @@ export function createGame(seed) {
     return list;
   }
 
+  /** R3: the shared brace test — Keystones at radius 6, Sky Anchors at 12. Storm and crumble both use it. */
+  function isBraced(x, y, z, braces, anchors) {
+    for (const b of braces) {
+      if (Math.hypot(x + 0.5 - b[0], y + 0.5 - b[1], z + 0.5 - b[2]) <= CRUMBLE.keystoneRadius) return true;
+    }
+    for (const a of anchors) {
+      if (Math.hypot(x + 0.5 - a[0], y + 0.5 - a[1], z + 0.5 - a[2]) <= CRUMBLE.skyAnchorRadius) return true;
+    }
+    return false;
+  }
+
   function crumblePulse() {
     const rim = world.rimBlocks(rimBuffer);
     const total = rim.length / 3;
@@ -504,21 +696,7 @@ export function createGame(seed) {
         grace.delete(key(x, y, z));
       }
 
-      let braced = false;
-      for (const b of braces) {
-        if (Math.hypot(x + 0.5 - b[0], y + 0.5 - b[1], z + 0.5 - b[2]) <= CRUMBLE.keystoneRadius) {
-          braced = true;
-          break;
-        }
-      }
-      if (!braced) {
-        for (const a of anchors) {
-          if (Math.hypot(x + 0.5 - a[0], y + 0.5 - a[1], z + 0.5 - a[2]) <= CRUMBLE.skyAnchorRadius) {
-            braced = true;
-            break;
-          }
-        }
-      }
+      const braced = isBraced(x, y, z, braces, anchors);
       if (braced && rng() < CRUMBLE.braceSlow) continue;
 
       let rooted = false;
@@ -542,6 +720,84 @@ export function createGame(seed) {
     if (removed > 0) {
       state.shake = Math.min(0.28, state.shake + 0.05 + removed * 0.02);
       sound('crumble');
+    }
+  }
+
+  // R3 — the storm front. Day 3 only, a twenty-second window: the sky darkens, rain falls, and one
+  // rim block is struck every four seconds. A brace shrugs it off; a fed Heart drinks one strike.
+  function stormStrike() {
+    const rim = world.rimBlocks(rimBuffer);
+    const total = rim.length / 3;
+    if (total === 0) return;
+    const pickIndex = Math.floor(rng() * total) * 3;
+    const x = rim[pickIndex];
+    const y = rim[pickIndex + 1];
+    const z = rim[pickIndex + 2];
+    if (world.get(x, y, z) === AIR) return;
+    state.stormStrikes += 1;
+    const braces = keystonePositions();
+    const anchors = skyAnchorPositions();
+    if (isBraced(x, y, z, braces, anchors)) {
+      state.stormBraced += 1;
+      spawnBurst(particles, x, y, z, SKY_ANCHOR, 7, 1.8);
+      if (!state.stormBraceToast) {
+        state.stormBraceToast = true;
+        say('A brace held the lightning.', 3);
+      }
+      return;
+    }
+    if (state.heartShield > 0) {
+      state.heartShield -= 1;
+      state.shieldAbsorbed += 1;
+      spawnBurst(particles, x, y, z, HEART, 10, 1.6);
+      say("The Heart's shield drank the lightning.", 3.4);
+      sound('heart');
+      return;
+    }
+    addIntegrity(-STORM.strikeDamage);
+    spawnBurst(particles, x, y, z, SKY_ANCHOR, 20, 2.4);
+    state.shake = Math.min(0.3, state.shake + 0.25);
+    sound('thunder');
+  }
+
+  function updateStorm(dt) {
+    const inWindow = state.day === STORM.day
+      && state.dayClock >= STORM.start && state.dayClock < STORM.end;
+    let storm = 0;
+    if (inWindow) {
+      const into = state.dayClock - STORM.start;
+      const left = STORM.end - state.dayClock;
+      storm = Math.max(0, Math.min(1, into / STORM.ramp, left / STORM.ramp));
+    }
+    state.storm = storm;
+    if (inWindow) {
+      if (!state.stormOn) {
+        state.stormOn = true;
+        state.stormStrikes = 0;
+        // The front opens with its first strike, then one every four seconds: five inside the window.
+        state.stormTimer = 0;
+        state.stormBraceToast = false;
+        say('A storm front rolls in — brace the rim!', 4.5);
+        sound('thunder');
+      }
+      state.stormTimer -= dt;
+      if (state.stormTimer <= 0 && state.stormStrikes < STORM.strikes) {
+        stormStrike();
+        state.stormTimer = STORM.interval;
+      }
+      for (let i = 0; i < 6; i += 1) {
+        const angle = rng() * Math.PI * 2;
+        const radius = rng() * 24;
+        spawnRain(particles, 32 + Math.cos(angle) * radius, 38 + rng() * 2, 32 + Math.sin(angle) * radius);
+      }
+    } else if (state.stormOn) {
+      state.stormOn = false;
+      state.stormTimer = 0;
+      if (state.integrity > 0) {
+        state.stormsSurvived += 1;
+        say('The storm passed. The isle held.', 4);
+        sound('day');
+      }
     }
   }
 
@@ -574,6 +830,8 @@ export function createGame(seed) {
     state.time += dt;
     state.messageTime = Math.max(0, state.messageTime - dt);
     state.shake = Math.max(0, state.shake - dt * 1.6);
+    state.flipCooldown = Math.max(0, state.flipCooldown - dt);
+    player.flipped = state.flipped;
 
     // Sky clock and days.
     state.dayClock += dt;
@@ -599,6 +857,9 @@ export function createGame(seed) {
         : `Day ${state.day}. The isle held through the night (+${INTEGRITY.day} integrity).`, 4.5);
       sound('day');
     }
+
+    // R3: the storm front runs before dusk, over the middle of day three.
+    updateStorm(dt);
 
     // R2: dusk. The sky darkens and the night's Mites come up onto the surface once.
     state.night = nightFactor();
@@ -635,6 +896,8 @@ export function createGame(seed) {
     }
 
     checkShards();
+    checkRelicHints();
+    updateHeart(dt);
     growTrees(dt);
     updateMites(dt);
     if (state.integrity <= 0) {
@@ -678,6 +941,7 @@ export function createGame(seed) {
   };
 
   game.score = score;
+  game.stormStrike = stormStrike;
   game.addIntegrity = addIntegrity;
   game.lose = lose;
   game.win = win;

@@ -1,3 +1,5 @@
+// R3: the belly Glimmer, buried Relics and the storm's strike order all draw from the same seeded
+// stream, so a seed still rebuilds the same two-sided isle and the same storm.
 // R2: deterministic randomness: a small PRNG plus lattice value noise, so a seed always rebuilds
 // the same isle, the same sky-shard crystals and the same screenshot scenes. No Math.random
 // outside texture grain. R2's night spawn angles and radii are drawn from the game's seeded stream

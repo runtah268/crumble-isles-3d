@@ -1,3 +1,5 @@
+// R3: Relics and the Heart are ordinary solid voxels wearing the Glimmer tile, so they mesh through
+// the same face-culling path and need no special draw call.
 // R2: only faces that touch air are emitted, so the isle draws its surface and nothing inside it.
 // Every vertex carries an atlas UV and a shade (face light times corner ambient occlusion). The
 // crafted Sky Anchor and Jump-Pad mesh like any other block, since both reuse an atlas tile they

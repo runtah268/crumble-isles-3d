@@ -82,13 +82,16 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'Enter' && game.state.mode === 'title') beginRun();
   // R2: craft keys fire once per press, never while held.
   if (event.repeat) return;
+  // R3: G flips under the isle, E feeds the Heart, alongside the R2 craft keys.
   if (event.code === 'KeyC') game.craftSkyAnchor();
   if (event.code === 'KeyV') game.craftJumpPad();
+  if (event.code === 'KeyG') game.toggleFlip();
+  if (event.code === 'KeyE') game.feedHeart();
 });
 
 function skyState() {
   const state = game.state;
-  return { night: state.night ?? 0, swarm: state.swarm ? 1 : 0 };
+  return { night: state.night ?? 0, swarm: state.swarm ? 1 : 0, storm: state.storm ?? 0 };
 }
 
 function playCamera(time) {

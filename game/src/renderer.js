@@ -2,7 +2,7 @@
 // draws the gradient sky (fading to night, and to red on a swarm night), the isle's chunk meshes,
 // a drifting cloud layer, the targeted block's wireframe, blocky debris and the glowing Mites, drawn
 // last so the isle and clouds can never hide one through the night.
-import { CHUNK, NIGHT_PALETTE, PALETTE, SWARM_PALETTE } from './config.js';
+import { CHUNK, NIGHT_PALETTE, PALETTE, STORM_PALETTE, SWARM_PALETTE } from './config.js';
 import { buildChunkMesh } from './mesher.js';
 import { buildCloudMesh, cloudTint } from './clouds.js';
 import { makeAtlas } from './textures.js';
@@ -164,14 +164,18 @@ function mixColor(a, b, t) {
 function skyColors(sky) {
   const night = Math.max(0, Math.min(1, sky?.night ?? 0));
   const swarm = night * Math.max(0, Math.min(1, sky?.swarm ?? 0));
+  // R3: the storm front is mixed in last, over whatever the day or night palette is doing.
+  const storm = Math.max(0, Math.min(1, sky?.storm ?? 0));
   const out = {};
   for (const key of ['zenith', 'sky', 'horizon', 'void', 'fog']) {
     const base = PALETTE[key];
     const dusk = NIGHT_PALETTE[key];
     const red = SWARM_PALETTE[key];
-    out[key] = mixColor(mixColor(base, dusk, night), red, swarm);
+    const grey = STORM_PALETTE[key];
+    out[key] = mixColor(mixColor(mixColor(base, dusk, night), red, swarm), grey, storm);
   }
   out.night = night;
+  out.storm = storm;
   return out;
 }
 const SKY_SUN = (() => {
@@ -388,7 +392,10 @@ export function createRenderer(canvas) {
     gl.uniform3fv(chunkLoc.fog, colors.fog);
     gl.uniform1f(chunkLoc.fogDensity, 0.0042);
     gl.uniform1f(chunkLoc.alpha, 1);
-    gl.uniform3fv(chunkLoc.tint, [1, 1, 1]);
+    // R3: a storm front dims and cools the isle itself, not just the sky, so the weather reads.
+    const storm = colors.storm ?? 0;
+    const dim = 1 - storm * 0.46;
+    gl.uniform3fv(chunkLoc.tint, [dim * 0.94, dim * 0.98, Math.min(1, dim * 1.08)]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.uniform1i(chunkLoc.tex, 0);
@@ -412,7 +419,7 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(chunkLoc.view, false, viewer);
     gl.uniform3f(chunkLoc.offset, (time * 0.65) % 240, 0, 0);
     gl.uniform1f(chunkLoc.alpha, 0.72);
-    gl.uniform3fv(chunkLoc.tint, cloudTint(colors.night));
+    gl.uniform3fv(chunkLoc.tint, cloudTint(Math.max(colors.night, (colors.storm ?? 0) * 0.85)));
     gl.bindBuffer(gl.ARRAY_BUFFER, cloudMesh.buffer);
     bindChunkAttribs();
     gl.drawArrays(gl.TRIANGLES, 0, cloudMesh.count);

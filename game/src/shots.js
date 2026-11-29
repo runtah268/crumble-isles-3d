@@ -4,8 +4,11 @@
 // toward a sky-shard, a Sky Anchor braced on the rim, and the winning stats screen. Each scene sets
 // game.state directly and poses one camera instead of simulating play, so a shot is deterministic.
 // No screenshot is touched up; the state here is the game's own.
-import { CANOPY, GLIMMER, HEARTWOOD, JUMP_PAD, KEYSTONE, PLANK, SEEDLING, SKY_ANCHOR, SOD } from './blocks.js';
-import { spawnBurst, spawnFall } from './particles.js';
+import {
+  CANOPY, GLIMMER, HEARTWOOD, JUMP_PAD, KEYSTONE, PLANK, SEEDLING, SKY_ANCHOR, SOD,
+} from './blocks.js';
+import { PLAYER } from './config.js';
+import { spawnBurst, spawnFall, spawnRain } from './particles.js';
 import { raycastBlock } from './player.js';
 
 function setBlock(game, x, y, z, id) {
@@ -295,6 +298,150 @@ export function stageShot(name, game) {
     return { camera: cameraFrom(eye, [ax + 0.5, top + 1.7, az + 0.5], 60) };
   }
 
+  // R3 — the Flip: the player standing under the isle, the belly Glimmer shining overhead.
+  if (name === 'flip') {
+    game.reset();
+    game.state.mode = 'play';
+    game.state.day = 2;
+    game.state.dayClock = 20;
+    game.state.integrity = 74;
+    game.state.mined = 36;
+    game.state.placed = 18;
+    game.state.treesGrown = 1;
+    let pick = null;
+    for (let z = 2; z < game.world.D - 2 && !pick; z += 1) {
+      for (let x = 2; x < game.world.W - 2 && !pick; x += 1) {
+        const radius = Math.hypot(x + 0.5 - 32, z + 0.5 - 32);
+        if (radius < 6 || radius > 16) continue;
+        const top = game.world.topAt(x, z);
+        if (top < 1) continue;
+        let low = -1;
+        for (let y = 0; y <= top; y += 1) {
+          if (game.world.get(x, y, z) !== 0) { low = y; break; }
+        }
+        if (low >= 4 && game.world.get(x, low, z) === GLIMMER) pick = { x, z, low };
+      }
+    }
+    if (pick) {
+      const px = pick.x + 0.5;
+      const pz = pick.z + 0.5;
+      const py = pick.low - PLAYER.height - 0.01;
+      game.state.flipped = true;
+      game.player.flipped = true;
+      game.player.pos = [px, py, pz];
+      game.player.vel = [0, 0, 0];
+      game.player.onGround = true;
+      for (let i = 0; i < 18; i += 1) spawnBurst(game.particles, pick.x, pick.low - 0.2, pick.z, GLIMMER, 1, 1.6);
+      game.state.message = "Flipped — triple Glimmer on the isle's belly.";
+      game.state.messageTime = 99;
+      return { camera: cameraFrom([px, py + 1.2, pz + 4], [px, pick.low + 1, pz], 70) };
+    }
+    return { camera: cameraFrom([32, 2, 60], [32, 12, 32], 70) };
+  }
+
+  // R3 — the storm front over the rim, rain falling and a braced Anchor catching the strike.
+  if (name === 'storm') {
+    game.reset();
+    game.state.mode = 'play';
+    game.state.day = 3;
+    game.state.dayClock = 18;
+    game.state.integrity = 66;
+    game.state.mined = 58;
+    game.state.placed = 44;
+    game.state.treesGrown = 2;
+    game.state.keystonesPlaced = 3;
+    game.state.skyAnchorsPlaced = 1;
+    game.state.storm = 1;
+    game.state.stormOn = true;
+    game.state.stormStrikes = 3;
+    let sx = 47;
+    let sz = 33;
+    let stop = game.world.topAt(sx, sz);
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.2) {
+      for (let r = 16; r < 24; r += 1) {
+        const x = Math.round(32 + Math.cos(angle) * r);
+        const z = Math.round(32 + Math.sin(angle) * r);
+        const t = game.world.topAt(x, z);
+        if (t < 20) continue;
+        const ox = Math.round(Math.cos(angle));
+        const oz = Math.round(Math.sin(angle));
+        if (game.world.topAt(x + ox, z + oz) >= 0) break;
+        sx = x;
+        sz = z;
+        stop = t;
+        break;
+      }
+    }
+    setBlock(game, sx, stop, sz, SKY_ANCHOR);
+    setBlock(game, sx - 2, stop, sz, KEYSTONE);
+    setBlock(game, sx + 2, stop, sz, KEYSTONE);
+    spawnBurst(game.particles, sx, stop, sz, SKY_ANCHOR, 22, 2.6);
+    const outX = sx - 32;
+    const outZ = sz - 32;
+    const outLen = Math.hypot(outX, outZ) || 1;
+    const outNX = outX / outLen;
+    const outNZ = outZ / outLen;
+    // Rain in front of the camera, over the void beyond the braced edge, so the streaks read.
+    for (let i = 0; i < 260; i += 1) {
+      const ahead = 4 + Math.random() * 24;
+      const side = (Math.random() - 0.5) * 34;
+      spawnRain(
+        game.particles,
+        sx + outNX * ahead - outNZ * side,
+        stop + 1 + Math.random() * 13,
+        sz + outNZ * ahead + outNX * side,
+      );
+    }
+    game.state.message = 'A brace held the lightning.';
+    game.state.messageTime = 99;
+    // Stand inside the rim and look out over the braced edge: the storm sky fills the top of frame.
+    const eye = [sx - (outX / outLen) * 4, stop + 5, sz - (outZ / outLen) * 4];
+    return { camera: cameraFrom(eye, [sx + (outX / outLen) * 5, stop + 0.5, sz + (outZ / outLen) * 5], 70) };
+  }
+
+  // R3 — a dug shaft: the player a few blocks from a golden Ancient Relic in the basalt.
+  if (name === 'relic') {
+    game.reset();
+    game.state.mode = 'play';
+    game.state.day = 3;
+    game.state.dayClock = 16;
+    game.state.integrity = 61;
+    game.state.mined = 66;
+    game.state.placed = 28;
+    game.state.relicsFound = 0;
+    const relic = game.world.relics[0] ?? { x: 32, y: 12, z: 32 };
+    const top = game.world.topAt(relic.x, relic.z);
+    for (let y = relic.y + 1; y <= top; y += 1) setBlock(game, relic.x, y, relic.z, 0);
+    for (let dx = 1; dx <= 5; dx += 1) {
+      for (let dy = 0; dy < 2; dy += 1) setBlock(game, relic.x + dx, relic.y + dy, relic.z, 0);
+    }
+    game.player.pos = [relic.x + 2.5, relic.y, relic.z + 0.5];
+    game.player.vel = [0, 0, 0];
+    game.player.onGround = true;
+    game.player.yaw = -Math.PI / 2;
+    game.player.pitch = -0.16;
+    game.state.inventory[GLIMMER] = 7;
+    // Gold sparks around the cache, and the pick's own wireframe, so the Relic reads as treasure.
+    for (let i = 0; i < 16; i += 1) {
+      game.particles.push({
+        x: relic.x + 1.02,
+        y: relic.y + 0.15 + Math.random() * 0.7,
+        z: relic.z + 0.15 + Math.random() * 0.7,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 99,
+        size: 0.03,
+        color: [1, 0.86, 0.38],
+      });
+    }
+    game.state.message = 'Something glints below — dig down.';
+    game.state.messageTime = 99;
+    game.target = raycastBlock(game.world, game.player);
+    const eye = [game.player.pos[0], game.player.pos[1] + PLAYER.eye, game.player.pos[2]];
+    return { camera: cameraFrom(eye, [relic.x + 0.5, relic.y + 0.5, relic.z + 0.5], 70), target: game.target };
+  }
+
   // R2 — the winning stats screen after five held nights.
   if (name === 'won') {
     game.reset();
@@ -310,10 +457,20 @@ export function stageShot(name, game) {
     game.state.mitesKilled = 27;
     game.state.brutesKilled = 4;
     game.state.swarmSurvived = 2;
+    game.state.relicsFound = 2;
+    game.state.stormsSurvived = 1;
+    game.state.heartFed = 2;
+    game.state.heartShield = 1;
     game.state.messageTime = 0;
     growTree(game, 27, 36, 5);
     growTree(game, 38, 28, 4);
     setBlock(game, 42, game.world.topAt(42, 40) + 1, 40, SKY_ANCHOR);
+    // Stand the camera near the Heart's shaft so the core reads in the world behind the stats.
+    if (game.world.heart) {
+      const h = game.world.heart;
+      game.player.pos = [h.x + 1.5, h.y, h.z + 0.5];
+      game.player.flipped = false;
+    }
     return { camera: cameraFrom([32 - 31, 23, 32 + 33], [32, 20, 32], 64) };
   }
 

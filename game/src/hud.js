@@ -78,6 +78,10 @@ export function createHUD(game) {
     endAnchors: document.getElementById('end-anchors'),
     endMites: document.getElementById('end-mites'),
     endSwarm: document.getElementById('end-swarm'),
+    // R3 cells: buried relics, the day-three storm, and feeds to the Heart of the Isle.
+    endRelics: document.getElementById('end-relics'),
+    endStorms: document.getElementById('end-storms'),
+    endHearts: document.getElementById('end-hearts'),
     endBest: document.getElementById('end-best'),
   };
 
@@ -99,7 +103,7 @@ export function createHUD(game) {
     slots.push({ slot, count });
   }
 
-  el.goal.textContent = `Hold the isle for ${WIN_DAY} days · C anchor · V jump-pad`;
+  el.goal.textContent = `Hold the isle for ${WIN_DAY} days · C anchor · V jump-pad · G flip · E Heart (5 Glimmer)`;
 
   function setVisible(mode) {
     const over = mode === 'lost' || mode === 'won';
@@ -179,6 +183,9 @@ export function createHUD(game) {
       el.endAnchors.textContent = String(state.skyAnchorsPlaced);
       el.endMites.textContent = String(state.mitesKilled);
       el.endSwarm.textContent = String(state.swarmSurvived);
+      el.endRelics.textContent = String(state.relicsFound);
+      el.endStorms.textContent = String(state.stormsSurvived);
+      el.endHearts.textContent = String(state.heartFed);
       el.endBest.textContent = `Best ${Math.max(state.best, score).toLocaleString()}`;
       el.vignette.classList.remove('on');
     }

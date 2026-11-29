@@ -187,8 +187,9 @@
 </head>
 <body
   data-game="Crumble Isles 3D"
-  data-twist="the floating isle crumbles at its rim, and Night Mites come up out of the void after dusk">
-<!-- R2: the hotbar holds eleven slots and the end screen counts Sky Anchors, Mite kills and swarm nights. -->
+  data-twist="the floating isle has two sides: flip under it for triple Glimmer, feed its Heart to survive the day-three storm">
+<!-- R2: the hotbar holds eleven slots and the end screen counts Sky Anchors, Mite kills and swarm nights.
+     R3: the end screen also counts Relics, storms survived and Heart feeds. -->
 <canvas id="game" aria-label="Crumble Isles 3D: a floating voxel island you mine and build on while its edges crumble into the void"></canvas>
 <div id="boot">Raising the isle…</div>
 <div id="vignette"></div>
@@ -228,10 +229,13 @@
       <div><kbd>C</kbd><span>craft Anchor</span></div>
       <div><kbd>V</kbd><span>craft Jump-Pad</span></div>
       <div><kbd>Wheel</kbd><span>slots 10–11</span></div>
+      <div><kbd>G</kbd><span>flip under the isle</span></div>
+      <div><kbd>E</kbd><span>feed the Heart</span></div>
+      <div><kbd>LMB</kbd><span>mine belly Glimmer</span></div>
     </div>
     <button id="play-button" class="cta">Click to play</button>
     <div id="title-best"></div>
-    <div class="sub">Keystones brace · Heartwood roots restore · C crafts an Anchor · V crafts a Jump-Pad · night belongs to the Mites · every third and fifth night, the swarm</div>
+    <div class="sub">Keystones brace · Heartwood roots restore · G flips you under the isle for triple Glimmer · feed the Heart 5 Glimmer to heal and shield · a storm strikes the rim on day 3 · Mites and swarms own the night</div>
   </div>
 </div>
 
@@ -257,6 +261,9 @@
       <div><div class="n" id="end-anchors">0</div><div class="k">Sky Anchors</div></div>
       <div><div class="n" id="end-mites">0</div><div class="k">Mites slain</div></div>
       <div><div class="n" id="end-swarm">0</div><div class="k">Swarm nights</div></div>
+      <div><div class="n" id="end-relics">0</div><div class="k">Relics</div></div>
+      <div><div class="n" id="end-storms">0</div><div class="k">Storms held</div></div>
+      <div><div class="n" id="end-hearts">0</div><div class="k">Heart feeds</div></div>
     </div>
     <div id="end-best"></div>
     <div class="divider"></div>

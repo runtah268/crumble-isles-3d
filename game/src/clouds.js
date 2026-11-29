@@ -1,3 +1,5 @@
+// R3: the storm reuses cloudTint at a heavier level, so a storm front reads as the same clouds
+// crushed dark rather than a second sky.
 // R2: a thin field of blocky clouds high above the void, built once from noise. The renderer
 // drifts the whole mesh sideways, so the sky changes without a per-frame rebuild, and dims it with
 // cloudTint so the clouds do not glow white through a swarm night. The whole field is one mesh, so

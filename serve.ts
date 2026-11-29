@@ -1,3 +1,5 @@
+// R3: serves the same game/ tree with no change; the flip, Heart, Relic and storm scenes are all
+// reachable through ?shot=flip|storm|relic|won on this server.
 // A tiny static server for game/ (Node 22, standard library only), so an entry can be played
 // locally without a build step: `node serve.ts` serves game/ on http://localhost:8080.
 // It sends the MIME types a browser game needs, refuses any path outside game/, and otherwise

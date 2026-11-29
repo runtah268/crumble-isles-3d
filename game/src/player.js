@@ -13,6 +13,8 @@ export function createPlayer(world) {
     yaw: 0,
     pitch: -0.12,
     bob: 0,
+    // R3: true while the player walks the isle's underside (gravity points up, at the belly).
+    flipped: false,
   };
 }
 
@@ -55,11 +57,15 @@ export function updatePlayer(player, dt, move, world) {
   player.vel[2] += (wishZ - player.vel[2]) * Math.min(1, accel * dt);
 
   if (move.jump && player.onGround) {
-    player.vel[1] = PLAYER.jump;
+    // R3: flipped, a jump pushes away from the belly — downward, into the open void.
+    player.vel[1] = player.flipped ? -PLAYER.jump : PLAYER.jump;
     player.onGround = false;
     player.jumped = true;
   }
-  player.vel[1] = Math.max(-PLAYER.maxFall, player.vel[1] - PLAYER.gravity * dt);
+  // R3: the two gravity branches are mirror images; the normal path is untouched.
+  player.vel[1] = player.flipped
+    ? Math.min(PLAYER.maxFall, player.vel[1] + PLAYER.gravity * dt)
+    : Math.max(-PLAYER.maxFall, player.vel[1] - PLAYER.gravity * dt);
 
   const p = player.pos;
   p[0] += player.vel[0] * dt;
@@ -74,7 +80,28 @@ export function updatePlayer(player, dt, move, world) {
   }
   p[1] += player.vel[1] * dt;
   if (overlaps(world, p[0], p[1], p[2])) {
-    if (player.vel[1] < 0) {
+    if (player.flipped) {
+      if (player.vel[1] > 0) {
+        // R3: land with the head against the lowest solid face above the player (the belly). The
+        // -0.01 keeps the head cell out of overlaps(), so standing under the isle is legal.
+        let bottom = Math.floor(p[1] + PLAYER.height);
+        const r = PLAYER.radius;
+        for (let by = Math.floor(p[1] + PLAYER.height); by <= bottom + 1; by += 1) {
+          let solid = false;
+          for (let bz = Math.floor(p[2] - r); bz <= Math.floor(p[2] + r) && !solid; bz += 1) {
+            for (let bx = Math.floor(p[0] - r); bx <= Math.floor(p[0] + r) && !solid; bx += 1) {
+              if (isSolid(world.get(bx, by, bz))) solid = true;
+            }
+          }
+          if (solid) { bottom = by; break; }
+        }
+        p[1] = bottom - PLAYER.height - 0.01;
+        player.onGround = true;
+      } else {
+        p[1] -= player.vel[1] * dt;
+        player.vel[1] = 0;
+      }
+    } else if (player.vel[1] < 0) {
       // Land on the highest surface under the feet.
       let top = Math.floor(p[1]) + 1;
       const r = PLAYER.radius;
@@ -93,7 +120,7 @@ export function updatePlayer(player, dt, move, world) {
       p[1] -= player.vel[1] * dt;
       player.vel[1] = 0;
     }
-  } else if (player.vel[1] < 0) {
+  } else if (player.flipped ? player.vel[1] > 0 : player.vel[1] < 0) {
     player.onGround = false;
   }
 

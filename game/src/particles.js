@@ -42,6 +42,21 @@ export function spawnMiteBurst(particles, x, y, z, brute = false) {
   }
 }
 
+/** R3: a single rain streak for the day-three storm front. Purely visual, like every particle. */
+export function spawnRain(particles, x, y, z) {
+  particles.push({
+    x,
+    y,
+    z,
+    vx: (Math.random() - 0.5) * 0.8,
+    vy: -9,
+    vz: (Math.random() - 0.5) * 0.8,
+    life: 1.1,
+    size: 0.05,
+    color: [0.62, 0.7, 0.85],
+  });
+}
+
 export function spawnFall(particles, x, y, z, id) {
   const color = (BLOCKS[id] && BLOCKS[id].color) || [0.8, 0.8, 0.8];
   particles.push({

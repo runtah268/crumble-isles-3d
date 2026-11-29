@@ -1,3 +1,5 @@
+// R3: the Flip deliberately adds no camera roll — the view's up stays world up even while the
+// player stands on the isle's belly, so lookAt needs no new branch.
 // R2: just enough 4x4 matrix math for a first-person camera: no library, no allocations per frame.
 // The camera's up is always world up — Crumble Isles never flips gravity, so lookAt stays this simple
 // no matter how dark the sky above the isle gets. R2's night and swarm skies need no matrix change:

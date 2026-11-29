@@ -19,6 +19,9 @@ export const PLANK = 10;
 export const CLOUD = 11;
 export const SKY_ANCHOR = 12;
 export const JUMP_PAD = 13;
+// R3: buried treasure and the isle's living core. Both reuse the Glimmer tile — no new atlas art.
+export const RELIC = 14;
+export const HEART = 15;
 
 // Atlas tile names, in atlas order.
 export const TILES = [
@@ -87,10 +90,21 @@ export const BLOCKS = {
     id: JUMP_PAD, name: 'Jump-Pad', solid: true, targetable: true, decays: false, give: JUMP_PAD,
     color: [0.36, 0.85, 0.86], tiles: { top: T.glimmer, side: T.glimmer, bottom: T.glimmer },
   },
+  // R3: an Ancient Relic cached in the basalt. Mining one hands over five Glimmer in total.
+  [RELIC]: {
+    id: RELIC, name: 'Ancient Relic', solid: true, targetable: true, decays: false, give: GLIMMER,
+    color: [1.0, 0.8, 0.3], tiles: { top: T.glimmer, side: T.glimmer, bottom: T.glimmer },
+  },
+  // R3: the Heart of the Isle. Solid but never mineable — it is fed, not taken.
+  [HEART]: {
+    id: HEART, name: 'Heart of the Isle', solid: true, targetable: false, decays: false, give: AIR,
+    color: [1.0, 0.35, 0.25], tiles: { top: T.glimmer, side: T.glimmer, bottom: T.glimmer },
+  },
 };
 
 // R2: eleven slots now. 1-9 stay where they were; the two crafted blocks live in 10 and 11 and
-// are reached with the scroll wheel (or 0 for slot 10).
+// are reached with the scroll wheel (or 0 for slot 10). R3 adds no slot: Relic and Heart are never
+// carried, so the hotbar stays full at eleven.
 export const HOTBAR = [
   SOD, LOAM, BASALT, PLANK, HEARTWOOD, CANOPY, KEYSTONE, GLIMMER, SEEDLING, SKY_ANCHOR, JUMP_PAD,
 ];

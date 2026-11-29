@@ -1,5 +1,9 @@
 // Crumble Isles 3D's hand-in program (Node 22, standard library only).
 //
+// R3: the isle now has two sides (G flips under it for triple Glimmer), a buried Heart that drinks
+// Glimmer for healing and lightning shields, three Ancient Relics, and a day-three storm front. The
+// four staged screenshots become flip (cover), storm, relic and won.
+//
 // R2: the run now spans five nights (Night Mites, swarm nights, crafted Sky Anchors and Jump-Pads,
 // sky-shards), and screenshots/ holds four staged frames of those features: the swarm at night, a
 // Jump-Pad launch toward a shard, a Sky Anchor braced on the rim, and the winning stats screen.

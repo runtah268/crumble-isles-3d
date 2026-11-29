@@ -1,3 +1,5 @@
+// R3: G (flip) and E (feed the Heart) are read by main.js as one-shot presses, the same path as C
+// and V, so nothing here changes for the two new keys.
 // Keyboard and pointer-lock mouse input. Clicks only become mine/place once the pointer is locked;
 // the first click on the canvas is what asks the browser for the lock. R2: the hotbar is eleven slots
 // wide, so 0 jumps to slot 10 and the wheel cycles into the two crafted blocks. C and V are read by

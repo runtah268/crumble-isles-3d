@@ -55,6 +55,25 @@ export const JUMP_PAD_LAUNCH = { velocity: 26, cooldown: 1 };
 export const MINE_COOLDOWN = 0.13;
 export const PLACE_COOLDOWN = 0.16;
 
+// R3 — the Flip. One isle, two sides: press G to drop under the rim and stand on the belly. The
+// cooldown is long enough that a flip is a decision, not a dodge. Belly Glimmer pays triple.
+export const FLIP = { cooldown: 2 };
+// R3 — the belly seam: a seeded Glimmer block is swapped into the lowest solid cell of some mid-radius
+// columns. 0.12 of ~700 columns is deliberately rich but not a shortcut.
+export const BELLY = { minRadius: 6, maxRadius: 16, chance: 0.12 };
+
+// R3 — buried Ancient Relics: three caches in the basalt, each worth five Glimmer and 150 score.
+export const RELIC = { count: 3, minRadius: 6, maxRadius: 14, minDepth: 8, maxDepth: 12, spacing: 6 };
+
+// R3 — the Heart of the Isle: feed it five Glimmer to heal and to bank a lightning shield.
+export const HEART = { cost: 5, integrity: 12, maxShield: 3, range: 3 };
+
+// R3 — one storm front, day 3 only. Five strikes over a twenty-second window; a braced rim cell
+// shrugs the hit off, and a fed Heart can drink one strike whole.
+export const STORM = {
+  day: 3, start: 10, end: 30, strikes: 5, strikeDamage: 1, interval: 4, ramp: 3,
+};
+
 export const PLAYER = {
   radius: 0.3,
   height: 1.72,
@@ -105,6 +124,10 @@ export const SCORE = {
   perSkyAnchor: 80,
   perBrute: 50,
   perSwarmNight: 50,
+  // R3: the belly loop pays for itself.
+  perRelic: 150,
+  perHeart: 100,
+  perStorm: 25,
 };
 
 export const PALETTE = {
@@ -130,4 +153,13 @@ export const SWARM_PALETTE = {
   horizon: [0.42, 0.08, 0.09],
   void: [0.05, 0.01, 0.02],
   fog: [0.2, 0.05, 0.07],
+};
+
+// R3: the storm front's own palette, mixed in last so a daytime storm reads as a bruise on the sky.
+export const STORM_PALETTE = {
+  zenith: [0.05, 0.06, 0.10],
+  sky: [0.16, 0.19, 0.28],
+  horizon: [0.32, 0.33, 0.42],
+  void: [0.02, 0.02, 0.05],
+  fog: [0.23, 0.25, 0.32],
 };

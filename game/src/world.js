@@ -3,10 +3,13 @@
 // Heartwood trees, and hangs four small Glimmer islands 7-10 blocks over the isle: reachable with a
 // Jump-Pad, and deliberately outside the crumble (shard blocks are never rim picks). The shards are
 // laid out after the disc is carved, so their shelves are never treated as rim to chip away.
-import { ISLAND_RADIUS, ISLAND_TOP, SHARD, WORLD_X, WORLD_Y, WORLD_Z } from './config.js';
+import {
+  BELLY, ISLAND_RADIUS, ISLAND_TOP, RELIC as RELIC_RULES, SHARD, WORLD_X, WORLD_Y, WORLD_Z,
+} from './config.js';
 import { fbm2, mulberry32, shuffle } from './random.js';
 import {
-  AIR, BASALT, CANOPY, GLIMMER, HEARTWOOD, KEYSTONE, LOAM, OCHRE, SOD, isDecaying, isSolid,
+  AIR, BASALT, CANOPY, GLIMMER, HEART, HEARTWOOD, KEYSTONE, LOAM, OCHRE, RELIC, SOD,
+  isDecaying, isSolid,
 } from './blocks.js';
 
 export function createWorld(seed) {
@@ -86,6 +89,24 @@ export function createWorld(seed) {
     }
   }
 
+  // R3: the isle's belly seam. For every mid-radius column, the lowest solid cell has a seeded
+  // chance to become Glimmer. That is what makes a flip pay: the underside is the rich side.
+  const belly = mulberry32(seed ^ 0x9e3779b9);
+  for (let z = 1; z < D - 1; z += 1) {
+    for (let x = 1; x < W - 1; x += 1) {
+      const dx = x + 0.5 - cx;
+      const dz = z + 0.5 - cz;
+      const radius = Math.hypot(dx, dz);
+      if (radius < BELLY.minRadius || radius > BELLY.maxRadius) continue;
+      const top = topAt(x, z);
+      if (top < 1) continue;
+      let low = -1;
+      for (let y = 0; y <= top; y += 1) if (isSolid(get(x, y, z))) { low = y; break; }
+      if (low < 1) continue;
+      if (belly() < BELLY.chance) set(x, low, z, GLIMMER);
+    }
+  }
+
   // Bury a ring of Keystones near the heart so a careful miner can find braces.
   for (let i = 0; i < 8; i += 1) {
     const angle = (i / 8) * Math.PI * 2 + 0.35;
@@ -162,6 +183,38 @@ export function createWorld(seed) {
     }
   }
 
+  // R3: three Ancient Relics, cached in the basalt eight to twelve blocks down. Each column above
+  // one is solid up to the surface, so a relic is always a dig away, never sealed in a cave.
+  const relics = [];
+  for (let i = 0; i < RELIC_RULES.count; i += 1) {
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      const angle = rng() * Math.PI * 2;
+      const radius = RELIC_RULES.minRadius + rng() * (RELIC_RULES.maxRadius - RELIC_RULES.minRadius);
+      const x = Math.round(cx + Math.cos(angle) * radius);
+      const z = Math.round(cz + Math.sin(angle) * radius);
+      if (x < 2 || z < 2 || x > W - 3 || z > D - 3) continue;
+      const top = topAt(x, z);
+      if (top < 1) continue;
+      const depth = RELIC_RULES.minDepth
+        + Math.floor(rng() * (RELIC_RULES.maxDepth - RELIC_RULES.minDepth + 1));
+      const y = top - depth;
+      if (y < 1) continue;
+      if (get(x, y, z) !== BASALT) continue;
+      if (relics.some((r) => Math.hypot(r.x - x, r.z - z) < RELIC_RULES.spacing)) continue;
+      let buried = true;
+      for (let yy = y + 1; yy <= top; yy += 1) if (!isSolid(get(x, yy, z))) { buried = false; break; }
+      if (!buried) continue;
+      set(x, y, z, RELIC);
+      relics.push({ x, y, z });
+      break;
+    }
+  }
+
+  // R3: the Heart of the Isle, three blocks under the centre. Untargetable: it is fed, not mined.
+  const heartTop = topAt(Math.floor(cx), Math.floor(cz));
+  const heart = { x: Math.floor(cx), y: heartTop - 3, z: Math.floor(cz) };
+  if (heart.y >= 0) set(heart.x, heart.y, heart.z, HEART);
+
   // Recount surfaces after the seams, trees and shards, then take the initial mass as the baseline.
   for (let z = 0; z < D; z += 1) for (let x = 0; x < W; x += 1) heights[x + W * z] = topAtRaw(x, z);
 
@@ -186,6 +239,9 @@ export function createWorld(seed) {
     blocks,
     spawn,
     shards,
+    // R3: the buried caches and the isle's core, both fixed by the seed.
+    relics,
+    heart,
     isShardBlock,
     initialSolid: solidCount,
     get solidCount() { return solidCount; },

@@ -1,6 +1,7 @@
 // R2: raw WebGL 1 — no Three.js, no framework, every shader written for this game. The renderer
 // draws the gradient sky (fading to night, and to red on a swarm night), the isle's chunk meshes,
-// a drifting cloud layer, the targeted block's wireframe, blocky debris and the glowing Mites.
+// a drifting cloud layer, the targeted block's wireframe, blocky debris and the glowing Mites, drawn
+// last so the isle and clouds can never hide one through the night.
 import { CHUNK, NIGHT_PALETTE, PALETTE, SWARM_PALETTE } from './config.js';
 import { buildChunkMesh } from './mesher.js';
 import { buildCloudMesh, cloudTint } from './clouds.js';

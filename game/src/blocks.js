@@ -2,7 +2,8 @@
 // Canopy, Plank, Keystone, Glimmer and Seedling, plus a hidden Ochre seam that drops Glimmer.
 // R2 adds the two crafted blocks: Sky Anchor (12) and Jump-Pad (13), both of which reuse an
 // existing atlas tile and never decay, so what you craft stays put. Each block names the
-// texture-atlas tile for its top, side and bottom faces.
+// texture-atlas tile for its top, side and bottom faces. Neither crafted block adds a tile: the Sky
+// Anchor wears `keystone` and the Jump-Pad wears `glimmer`, so the atlas order below never grows.
 
 export const AIR = 0;
 export const SOD = 1;

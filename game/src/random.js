@@ -1,6 +1,7 @@
 // R2: deterministic randomness: a small PRNG plus lattice value noise, so a seed always rebuilds
 // the same isle, the same sky-shard crystals and the same screenshot scenes. No Math.random
-// outside texture grain.
+// outside texture grain. R2's night spawn angles and radii are drawn from the game's seeded stream
+// too, so the same seed sends the same swarm up the same slopes.
 
 /** mulberry32: a fast, seedable 32-bit generator returning floats in [0, 1). */
 export function mulberry32(seed) {

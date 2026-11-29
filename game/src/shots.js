@@ -1,8 +1,9 @@
 // The screenshot scenes behind ?shot=start|play|build|end|swarm|pad|anchor|won&seed=N. Each one
 // resets the isle from the seed and paints a real frame of the real rules: a bridge under
 // construction, a rim giving way, a run's last moment. R2 adds the swarm night, a Jump-Pad launch
-// toward a sky-shard, a Sky Anchor braced on the rim, and the winning stats screen. No screenshot is
-// touched up; the state here is the game's own.
+// toward a sky-shard, a Sky Anchor braced on the rim, and the winning stats screen. Each scene sets
+// game.state directly and poses one camera instead of simulating play, so a shot is deterministic.
+// No screenshot is touched up; the state here is the game's own.
 import { CANOPY, GLIMMER, HEARTWOOD, JUMP_PAD, KEYSTONE, PLANK, SEEDLING, SKY_ANCHOR, SOD } from './blocks.js';
 import { spawnBurst, spawnFall } from './particles.js';
 import { raycastBlock } from './player.js';

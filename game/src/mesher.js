@@ -1,7 +1,8 @@
 // R2: only faces that touch air are emitted, so the isle draws its surface and nothing inside it.
 // Every vertex carries an atlas UV and a shade (face light times corner ambient occlusion). The
 // crafted Sky Anchor and Jump-Pad mesh like any other block, since both reuse an atlas tile they
-// already own — and the sky-shards are ordinary voxels too, so they cull against air the same way.
+// already own — and the sky-shards are ordinary voxels too, so they cull against air the same way
+// and need no second draw path.
 import { CHUNK } from './config.js';
 import { AIR, faceTile, isSolid } from './blocks.js';
 

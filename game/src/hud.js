@@ -1,6 +1,7 @@
 // R2: the HUD and screens. DOM for text and layout, canvas for the hotbar block icons, which are
 // drawn as little isometric cubes in the game's own palette. The clock now reads night too, and the
-// score line counts the Mites still on the isle.
+// score line counts the Mites still on the isle; the end screen's last three cells are Sky Anchors,
+// Mite kills and swarm nights survived.
 import { BLOCKS, HOTBAR } from './blocks.js';
 import { DAY_SECONDS, WIN_DAY } from './config.js';
 

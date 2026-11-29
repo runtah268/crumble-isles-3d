@@ -1,7 +1,8 @@
 // Boot and the one loop. Input is read every frame, the isle advances in fixed 1/60 s steps, and
 // the renderer paints what is there — including the night sky and the Mites walking it.
 // ?shot=… stages a deterministic scene (see shots.js) and sets window.__shotReady.
-// R2: C and V are the two crafting keys, read once per press rather than held.
+// R2: C and V are the two crafting keys, read once per press rather than held, and a ?shot scene
+// stages the same game instance the player gets — only the state and camera are posed.
 import { DAY_SECONDS, PLAYER, WIN_DAY } from './config.js';
 import { createGame } from './game.js';
 import { createHUD } from './hud.js';

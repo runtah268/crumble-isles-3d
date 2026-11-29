@@ -7,7 +7,8 @@
 // The game itself is game/: plain static files, one index.html and its ES modules, a hand-written
 // WebGL renderer and no network request. This program copies game/ and screenshots/ beside it into
 // /output and writes /output/dossier.json with the kit's buildDossier, exactly the artifact the
-// judge reads. Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output.
+// judge reads; the dossier hashes the copied out/ tree, so game/ and screenshots/ there are the
+// bytes that count. Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output.
 //
 // Serve the game locally with `node serve.ts`, then open http://localhost:8080.
 // Hand it in locally with: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts

@@ -1,6 +1,7 @@
 // Keyboard and pointer-lock mouse input. Clicks only become mine/place once the pointer is locked;
 // the first click on the canvas is what asks the browser for the lock. R2: the hotbar is eleven slots
-// wide, so 0 jumps to slot 10 and the wheel cycles into the two crafted blocks.
+// wide, so 0 jumps to slot 10 and the wheel cycles into the two crafted blocks. C and V are read by
+// main.js as one-shot key presses, not held here, so crafting never repeats while a key is down.
 import { HOTBAR } from './blocks.js';
 import { PLAYER } from './config.js';
 

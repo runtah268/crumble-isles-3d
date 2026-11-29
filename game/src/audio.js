@@ -1,6 +1,7 @@
 // R2: all sound is synthesized at run time with WebAudio: no audio files, no network. Short
 // envelopes keep mining and placing snappy; a low filtered rumble sells the rim giving way, and a
-// dry chitter marks the Mites closing in after dark.
+// dry chitter marks the Mites closing in after dark, and the swarm cue layers a sawtooth under the
+// same noise so a swarm night opens lower and heavier than an ordinary dusk.
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null;

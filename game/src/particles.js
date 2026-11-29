@@ -1,5 +1,6 @@
 // R2: blocky debris (chips when a block is mined or placed, rim blocks tumbling into the void)
-// plus the ember burst a Night Mite leaves when the pick finds it. Purely visual.
+// plus the ember burst a Night Mite leaves when the pick finds it, with a Brute's burst larger and
+// redder. Purely visual — particle positions never feed back into the rules.
 import { BLOCKS } from './blocks.js';
 
 export function createParticles() {

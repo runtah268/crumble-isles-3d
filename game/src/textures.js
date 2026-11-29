@@ -1,7 +1,8 @@
 // R2: the game's only art asset is painted here, pixel by pixel, into one RGBA atlas: own palette,
 // own patterns, no image files and no network request. Tiles ship padded so mipmaps do not bleed.
 // The crafted blocks add no tile: the Sky Anchor wears the Keystone face and the Jump-Pad the
-// Glimmer face, so their atlases stay exactly the fourteen painted below.
+// Glimmer face, so the atlas stays exactly the fourteen tiles painted below and is built only once,
+// at boot.
 import { mulberry32 } from './random.js';
 import { TILES } from './blocks.js';
 

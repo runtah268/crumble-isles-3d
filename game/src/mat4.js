@@ -1,6 +1,7 @@
 // R2: just enough 4x4 matrix math for a first-person camera: no library, no allocations per frame.
 // The camera's up is always world up — Crumble Isles never flips gravity, so lookAt stays this simple
-// no matter how dark the sky above the isle gets.
+// no matter how dark the sky above the isle gets. R2's night and swarm skies need no matrix change:
+// the same view drives the sky quad, the isle, the clouds and the Mites.
 
 export function mat4() {
   return new Float32Array(16);

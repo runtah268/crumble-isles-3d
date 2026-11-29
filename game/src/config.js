@@ -50,6 +50,7 @@ export const CRAFT = { skyAnchor: 3, jumpPad: 4 };
 // R2: four small Glimmer shards hung over the isle, high enough that only a Jump-Pad reaches them.
 export const SHARD = { count: 4, minRadius: 10, maxRadius: 18, minY: 32, maxY: 35 };
 export const ANCHOR_BRACE = { radius: 12 };
+// R2: the one-second pad cooldown keeps a chained landing from stacking a second launch onto the first.
 export const JUMP_PAD_LAUNCH = { velocity: 26, cooldown: 1 };
 export const MINE_COOLDOWN = 0.13;
 export const PLACE_COOLDOWN = 0.16;

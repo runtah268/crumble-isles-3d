@@ -1,5 +1,6 @@
 // R2: first-person movement with axis-separated AABB collision against the voxel grid, plus the
-// gaze ray that picks the block under the crosshair, and the aim test that hits a Night Mite.
+// gaze ray that picks the block under the crosshair, and the aim test that hits a Night Mite. The
+// Mite test is a separate perpendicular-distance check, so a Mite is never mistaken for a block.
 import { PLAYER, REACH } from './config.js';
 import { isSolid, isTargetable } from './blocks.js';
 

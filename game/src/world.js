@@ -1,7 +1,8 @@
 // R2: the isle itself, plus the sky-shards that float above it. Worldgen carves a wobbly disc,
 // layers Sod over Loam over Basalt, seeds Ochre and Glimmer seams, buries Keystones, plants
 // Heartwood trees, and hangs four small Glimmer islands 7-10 blocks over the isle: reachable with a
-// Jump-Pad, and deliberately outside the crumble (shard blocks are never rim picks).
+// Jump-Pad, and deliberately outside the crumble (shard blocks are never rim picks). The shards are
+// laid out after the disc is carved, so their shelves are never treated as rim to chip away.
 import { ISLAND_RADIUS, ISLAND_TOP, SHARD, WORLD_X, WORLD_Y, WORLD_Z } from './config.js';
 import { fbm2, mulberry32, shuffle } from './random.js';
 import {

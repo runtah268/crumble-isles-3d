@@ -1,7 +1,8 @@
 // R2: the rules of Crumble Isles. Mine and build in the voxel world, but the isle's rim crumbles
 // into the void every few seconds; Keystones brace it, Heartwood trees bind it, and every block you
 // take weakens it. After dusk the Night Mites climb the surface and bite the isle. Lose by falling
-// or by integrity reaching zero; survive five days to win.
+// or by integrity reaching zero; survive five days to win. R2's sky-shards are scored through a
+// per-run Set, so a shard already reached can never be counted twice.
 import {
   CRAFT, CRUMBLE, DAY_SECONDS, INTEGRITY, ISLAND_RADIUS, JUMP_PAD_LAUNCH, MINE_COOLDOWN, MITE,
   NIGHT, PLACE_COOLDOWN, REACH, SCORE, SWARM_DAYS, WIN_DAY,

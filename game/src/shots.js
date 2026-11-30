@@ -439,6 +439,21 @@ export function stageShot(name, game) {
     // The bolt itself, caught at the instant it lands on the braced Anchor. It goes in first so a
     // crowded particle buffer can never clip it, and it uses the same helper gameplay calls.
     spawnBolt(game.particles, strikeX, strikeZ, stop, { steps: 140, life: 99, size: 0.055 });
+    // The two forks stay inline, but follow the same jagged path as the shared bolt helper.
+    const knots = [
+      [0, 0.2], [0.14, -1.5], [0.28, 1.2], [0.43, -0.6],
+      [0.58, 1.7], [0.73, -0.9], [0.87, 0.8], [1, 0.1],
+    ];
+    const jag = (t) => {
+      for (let i = 1; i < knots.length; i += 1) {
+        if (t <= knots[i][0]) {
+          const [t0, o0] = knots[i - 1];
+          const [t1, o1] = knots[i];
+          return o0 + (o1 - o0) * ((t - t0) / (t1 - t0));
+        }
+      }
+      return 0;
+    };
     // Two short forks peeling off the main channel.
     for (const [start, dir] of [[0.34, 1], [0.6, -1]]) {
       for (let i = 1; i <= 12; i += 1) {
@@ -591,7 +606,7 @@ export function stageShot(name, game) {
     setBlock(game, 42, game.world.topAt(42, 40) + 1, 40, SKY_ANCHOR);
     // R4: a plank walkway running off the southern rim toward the camera, one Keystone holding the
     // middle of the span and the far end already dropping into the void. The won camera is unchanged.
-    const bridgeX = 20;
+    const bridgeX = 28;
     let bridgeRim = -1;
     for (let z = 32; z < game.world.D - 1; z += 1) {
       if (game.world.topAt(bridgeX, z) >= 0) bridgeRim = z;

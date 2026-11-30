@@ -4,7 +4,7 @@
 // or by integrity reaching zero; survive five days to win. R2's sky-shards are scored through a
 // per-run Set, so a shard already reached can never be counted twice.
 import {
-  CRAFT, CRUMBLE, DAY_SECONDS, FLIP, HEART as HEART_RULES, INTEGRITY, ISLAND_RADIUS,
+  CRAFT, CRUMBLE, DAY_SECONDS, FLIP, GOALS, HEART as HEART_RULES, INTEGRITY, ISLAND_RADIUS,
   JUMP_PAD_LAUNCH, MINE_COOLDOWN, MITE, NIGHT, PLACE_COOLDOWN, PLAYER, REACH, SCORE, STORM,
   SWARM_DAYS, WIN_DAY,
 } from './config.js';
@@ -149,6 +149,13 @@ export function createGame(seed) {
     state.integrity = Math.max(0, Math.min(INTEGRITY.max, state.integrity + delta));
   }
 
+  /** R4: how many of the five Isle Goals the run has completed. Reads existing counters only. */
+  function goalsDone() {
+    let done = 0;
+    for (const goal of GOALS) if ((state[goal.stat] ?? 0) >= goal.target) done += 1;
+    return done;
+  }
+
   function score() {
     return state.mined * SCORE.perMine
       + state.placed * SCORE.perPlace
@@ -161,7 +168,8 @@ export function createGame(seed) {
       + state.swarmSurvived * SCORE.perSwarmNight
       + state.relicsFound * SCORE.perRelic
       + state.heartFed * SCORE.perHeart
-      + state.stormsSurvived * SCORE.perStorm;
+      + state.stormsSurvived * SCORE.perStorm
+      + goalsDone() * SCORE.perGoal;
   }
 
   function edit(x, y, z, id) {
@@ -944,6 +952,7 @@ export function createGame(seed) {
   };
 
   game.score = score;
+  game.goalsDone = goalsDone;
   game.stormStrike = stormStrike;
   game.addIntegrity = addIntegrity;
   game.lose = lose;

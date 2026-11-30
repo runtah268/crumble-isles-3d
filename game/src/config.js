@@ -128,7 +128,19 @@ export const SCORE = {
   perRelic: 150,
   perHeart: 100,
   perStorm: 25,
+  // R4: each completed Isle Goal pays a small bonus. Five goals cap the bonus at 125, under 150.
+  perGoal: 25,
 };
+
+// R4 — the visible progression ladder. Each goal reads a counter the state already keeps; no new
+// counter is introduced. The HUD shows all five in order, so the next thing to do is always on screen.
+export const GOALS = [
+  { key: 'mine', label: 'Mine 25 blocks', stat: 'mined', target: 25 },
+  { key: 'belly', label: 'Flip & mine belly Glimmer', stat: 'bellyMined', target: 3 },
+  { key: 'heart', label: 'Feed the Heart', stat: 'heartFed', target: 1 },
+  { key: 'relic', label: 'Find a Relic', stat: 'relicsFound', target: 1 },
+  { key: 'storm', label: 'Survive the day-3 storm', stat: 'stormsSurvived', target: 1 },
+];
 
 export const PALETTE = {
   zenith: [0.09, 0.11, 0.3],

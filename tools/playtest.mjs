@@ -78,6 +78,23 @@ function findBellyColumn(game) {
   return null;
 }
 
+/** Up to `count` distinct belly-Glimmer columns, collected before any is mined. */
+function findBellyColumns(game, count) {
+  const out = [];
+  for (let z = 2; z < game.world.D - 2; z += 1) {
+    for (let x = 2; x < game.world.W - 2; x += 1) {
+      const radius = Math.hypot(x + 0.5 - 32, z + 0.5 - 32);
+      if (radius < 6 || radius > 16) continue;
+      const low = lowestSolid(game, x, z);
+      if (low >= 4 && game.world.get(x, low, z) === GLIMMER) {
+        out.push({ x, z, low });
+        if (out.length >= count) return out;
+      }
+    }
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ 1. boot, walk, mine, place
 const game = createGame(8128);
 check(game.state.mode === 'title', 'boots on the title screen');
@@ -386,21 +403,28 @@ function placeAround(id, want) {
 placeAround(SEEDLING, run.state.inventory[SEEDLING] ?? 0);
 placeAround(KEYSTONE, run.state.inventory[KEYSTONE] ?? 0);
 
-// R3 loop, in the order a player would: flip under, take one belly Glimmer, flip back, feed the
-// Heart, then unearth a Relic. The harness stands the player at each spot instead of pathfinding.
-const runBelly = findBellyColumn(run);
-if (runBelly) {
-  standAt(run, runBelly.x, runBelly.z);
+// R4 loop, in the order a player would play it: flip under and take belly Glimmer (three separate
+// belly columns), flip back, unearth a Relic, then feed the Heart and spend the rest on a Sky Anchor
+// set on the rim. The harness stands the player at each spot instead of pathfinding, but every cost,
+// cooldown and placement is the game's own — no inventory is granted.
+const runBellyCols = findBellyColumns(run, 3);
+for (const col of runBellyCols) {
+  standAt(run, col.x, col.z);
   frames(run, 6);
-  run.toggleFlip();
+  if (!run.toggleFlip()) { frames(run, 130); continue; }
   frames(run, 20);
   run.player.yaw = 0;
   run.player.pitch = 1.52;
-  for (let i = 0; i < 60 && run.state.bellyMined === 0; i += 1) step(run, { mine: true });
+  const minedBefore = run.state.bellyMined;
+  for (let i = 0; i < 90 && run.state.bellyMined === minedBefore; i += 1) step(run, { mine: true });
   frames(run, 130);
   run.toggleFlip();
+  frames(run, 130);
 }
-check(run.state.bellyMined === 1, 'the run harvests belly Glimmer', `${run.state.bellyMined}`);
+check(run.state.bellyMined >= 3, 'the run harvests belly Glimmer three times', `${run.state.bellyMined}`);
+const runRelic = run.world.relics[0];
+if (runRelic) run.mineBlock(runRelic.x, runRelic.y, runRelic.z);
+check(run.state.relicsFound === 1, 'the run unearths a Relic', `${run.state.relicsFound}`);
 const runHeart = run.world.heart;
 if (runHeart) {
   run.player.pos = [runHeart.x + 1.5, runHeart.y + 0.5, runHeart.z + 0.5];
@@ -408,9 +432,46 @@ if (runHeart) {
   run.feedHeart();
 }
 check(run.state.heartFed === 1, 'the run feeds the Heart once', `${run.state.heartFed}`);
-const runRelic = run.world.relics[0];
-if (runRelic) run.mineBlock(runRelic.x, runRelic.y, runRelic.z);
-check(run.state.relicsFound === 1, 'the run unearths a Relic', `${run.state.relicsFound}`);
+const runCrafted = run.craftSkyAnchor();
+check(runCrafted, 'the run turns leftover Glimmer into a Sky Anchor',
+  `glimmer ${run.state.inventory[GLIMMER] ?? 0}`);
+
+// Set the Anchor on the rim cell that covers the most rim blocks, using slot 10 and a real placement
+// from the neighbouring column. Verify it landed on the rim rather than somewhere incidental.
+let runAnchorPlaced = false;
+if ((run.state.inventory[SKY_ANCHOR] ?? 0) > 0) {
+  const rim = run.world.rimBlocks([]);
+  const rimCount = rim.length / 3;
+  const candidates = [];
+  for (let i = 0; i < rimCount; i += 1) {
+    const x = rim[i * 3];
+    const y = rim[i * 3 + 1];
+    const z = rim[i * 3 + 2];
+    if (y !== run.world.topAt(x, z)) continue;
+    let covered = 0;
+    for (let j = 0; j < rimCount; j += 1) {
+      if (Math.hypot(x + 0.5 - (rim[j * 3] + 0.5), y + 1.5 - (rim[j * 3 + 1] + 0.5),
+        z + 0.5 - (rim[j * 3 + 2] + 0.5)) <= 12) covered += 1;
+    }
+    candidates.push({ x, y, z, covered });
+  }
+  candidates.sort((a, b) => b.covered - a.covered);
+  for (const c of candidates.slice(0, 24)) {
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const sx = c.x + dx;
+      const sz = c.z + dz;
+      if (run.world.topAt(sx, sz) < 0) continue;
+      standAt(run, sx, sz);
+      run.state.slot = 9;
+      lookAtPoint(run, c.x + 0.5, c.y + 0.5, c.z + 0.5);
+      run.player.pitch = Math.min(run.player.pitch, -0.5);
+      for (let i = 0; i < 30 && run.state.skyAnchorsPlaced === 0; i += 1) step(run, { place: true });
+      if (run.state.skyAnchorsPlaced > 0) { runAnchorPlaced = true; break; }
+    }
+    if (runAnchorPlaced) break;
+  }
+}
+check(runAnchorPlaced, 'the run sets its Anchor on the rim', `anchors ${run.state.skyAnchorsPlaced}`);
 standAt(run, 32, 32);
 
 // Combat: every frame aim at the nearest Mite within reach and swing.
@@ -468,12 +529,14 @@ check(run.state.integrity <= INTEGRITY.max, 'integrity never exceeds its cap');
 check(run.state.stormsSurvived >= 1, 'the full run holds the day-three storm', `${run.state.stormsSurvived}`);
 check(run.state.stormStrikes >= 4, 'the full run takes the storm\'s strikes', `${run.state.stormStrikes}`);
 check(run.state.relicsFound >= 1, 'the winning run has a Relic on the scoreboard');
+check(run.goalsDone() >= 4, 'the run completes the Isle Goals', `${run.goalsDone()}/5`);
+check(run.state.stormBraced >= 1, 'the full run\'s Anchor holds a strike', `${run.state.stormBraced}`);
 
 // The numbers the hand-in report needs, printed straight from the winning run's state.
-console.log(`\nR3 run report: ${run.state.mode}, integrity ${run.state.integrity.toFixed(1)}, `
+console.log(`\nR4 run report: ${run.state.mode}, integrity ${run.state.integrity.toFixed(1)}, `
   + `belly Glimmer ${run.state.bellyMined}, Heart feeds ${run.state.heartFed}, `
   + `shield absorbed ${run.state.shieldAbsorbed}, storm braced ${run.state.stormBraced} / ${run.state.stormStrikes}, `
-  + `Relics ${run.state.relicsFound}, storms ${run.state.stormsSurvived}, score ${run.score()}`);
+  + `Relics ${run.state.relicsFound}, storms ${run.state.stormsSurvived}, goals ${run.goalsDone()}/5, score ${run.score()}`);
 
 console.log(failures === 0 ? '\nall playtest checks passed' : `\n${failures} playtest check(s) failed`);
 process.exit(failures === 0 ? 0 : 1);

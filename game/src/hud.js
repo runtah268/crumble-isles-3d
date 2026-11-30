@@ -3,7 +3,7 @@
 // score line counts the Mites still on the isle; the end screen's last three cells are Sky Anchors,
 // Mite kills and swarm nights survived.
 import { BLOCKS, HOTBAR } from './blocks.js';
-import { DAY_SECONDS, WIN_DAY } from './config.js';
+import { DAY_SECONDS, GOALS, WIN_DAY } from './config.js';
 
 function shade(color, mul) {
   return `rgb(${Math.min(255, Math.round(color[0] * 255 * mul))},${Math.min(255, Math.round(color[1] * 255 * mul))},${Math.min(255, Math.round(color[2] * 255 * mul))})`;
@@ -56,6 +56,7 @@ export function createHUD(game) {
     integrityValue: document.getElementById('integrity-value'),
     integrityFill: document.getElementById('integrity-fill'),
     goal: document.getElementById('goal'),
+    goals: document.getElementById('goals'),
     scoreValue: document.getElementById('score-value'),
     scoreSub: document.getElementById('score-sub'),
     clock: document.getElementById('clock'),
@@ -82,6 +83,7 @@ export function createHUD(game) {
     endRelics: document.getElementById('end-relics'),
     endStorms: document.getElementById('end-storms'),
     endHearts: document.getElementById('end-hearts'),
+    endGoals: document.getElementById('end-goals'),
     endBest: document.getElementById('end-best'),
   };
 
@@ -104,6 +106,21 @@ export function createHUD(game) {
   }
 
   el.goal.textContent = `Hold the isle for ${WIN_DAY} days · C anchor · V jump-pad · G flip · E Heart (5 Glimmer)`;
+
+  // R4: one row per Isle Goal, built once and updated in place each frame.
+  const goalRows = [];
+  for (const goal of GOALS) {
+    const row = document.createElement('div');
+    row.className = 'goal-row';
+    const mark = document.createElement('span');
+    mark.className = 'goal-mark';
+    mark.textContent = '○';
+    const text = document.createElement('span');
+    text.className = 'goal-text';
+    row.append(mark, text);
+    el.goals.append(row);
+    goalRows.push({ row, mark, text, goal });
+  }
 
   function setVisible(mode) {
     const over = mode === 'lost' || mode === 'won';
@@ -157,6 +174,13 @@ export function createHUD(game) {
       slot.classList.toggle('active', i === state.slot);
       slot.classList.toggle('empty', n <= 0);
     }
+    for (const { row, mark, text, goal } of goalRows) {
+      const have = state[goal.stat] ?? 0;
+      const done = have >= goal.target;
+      mark.textContent = done ? '✓' : '○';
+      row.classList.toggle('done', done);
+      text.textContent = `${goal.label} — ${Math.min(have, goal.target)}/${goal.target}`;
+    }
     el.crosshair.classList.toggle('mine', Boolean(game.target));
 
     const showToast = state.messageTime > 0 && state.message;
@@ -186,6 +210,7 @@ export function createHUD(game) {
       el.endRelics.textContent = String(state.relicsFound);
       el.endStorms.textContent = String(state.stormsSurvived);
       el.endHearts.textContent = String(state.heartFed);
+      el.endGoals.textContent = `${game.goalsDone()}/${GOALS.length}`;
       el.endBest.textContent = `Best ${Math.max(state.best, score).toLocaleString()}`;
       el.vignette.classList.remove('on');
     }

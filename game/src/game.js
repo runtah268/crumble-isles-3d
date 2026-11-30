@@ -86,6 +86,9 @@ export function createGame(seed) {
     flipCooldown: 0,
     bellySeen: false,
     bellyMined: 0,
+    // R4: one-time contextual prompts so the loop is taught when it is needed, not in one long toast.
+    promptedFlip: false,
+    promptedHeart: false,
     // R3: buried relics, and the Heart that drinks Glimmer to heal and shield the isle.
     relicsFound: 0,
     heartFed: 0,
@@ -100,6 +103,7 @@ export function createGame(seed) {
     stormTimer: 0,
     stormStrikes: 0,
     stormBraceToast: false,
+    stormWarned: false,
     stormsSurvived: 0,
     inventory: {},
     slot: 0,
@@ -204,6 +208,8 @@ export function createGame(seed) {
     state.flipCooldown = 0;
     state.bellySeen = false;
     state.bellyMined = 0;
+    state.promptedFlip = false;
+    state.promptedHeart = false;
     state.relicsFound = 0;
     state.heartFed = 0;
     state.heartShield = 0;
@@ -216,6 +222,7 @@ export function createGame(seed) {
     state.stormTimer = 0;
     state.stormStrikes = 0;
     state.stormBraceToast = false;
+    state.stormWarned = false;
     state.stormsSurvived = 0;
     hintedRelics.clear();
     player.flipped = false;
@@ -232,11 +239,10 @@ export function createGame(seed) {
     state.crumbleClock = 0;
     state.mineCooldown = 0;
     state.placeCooldown = 0;
-    // R3: one opening briefing that names the whole loop, the storm and the two sides of the isle.
-    state.message = 'Hold the isle for 5 days. Keystones brace the rim, Heartwood heals it, '
-      + 'C crafts a Sky Anchor, V a Jump-Pad, G flips you under the isle, E feeds the Heart '
-      + '(5 Glimmer) — a storm comes on day 3, relics sleep below, and the Mites come out after dusk.';
-    state.messageTime = 8;
+    // R4: one short opening line. The controls live on the title screen and the goal line; the
+    // specifics arrive as three contextual prompts exactly when each is first useful.
+    state.message = 'Hold the isle for 5 days — mine, build, flip, feed the Heart.';
+    state.messageTime = 4;
     particles.length = 0;
     trees.length = 0;
     groves.length = 0;
@@ -430,6 +436,40 @@ export function createGame(seed) {
     return true;
   }
   game.feedHeart = feedHeart;
+
+  /** R4: is the lowest solid cell of this column Glimmer? The flip prompt's whole test. */
+  function bellyGlimmerBelow(x, z) {
+    const top = world.topAt(x, z);
+    if (top < 1) return false;
+    for (let y = 0; y <= top; y += 1) {
+      if (world.isSolidAt(x, y, z)) return world.get(x, y, z) === GLIMMER;
+    }
+    return false;
+  }
+
+  /** R4: three prompts, each once per game — flip when a rich belly is underfoot, feed near the
+   * Heart with enough Glimmer, and the storm warning ten seconds before the front. */
+  function checkPrompts() {
+    if (!state.flipped && !state.promptedFlip
+      && bellyGlimmerBelow(Math.floor(player.pos[0]), Math.floor(player.pos[2]))) {
+      state.promptedFlip = true;
+      say('Flip (G) — triple Glimmer below.', 3.6);
+      sound('glimmer');
+    }
+    const heart = world.heart;
+    if (!state.promptedHeart && heart && (state.inventory[GLIMMER] ?? 0) >= HEART_RULES.cost) {
+      const dist = Math.hypot(
+        player.pos[0] - (heart.x + 0.5),
+        player.pos[1] + 0.9 - (heart.y + 0.5),
+        player.pos[2] - (heart.z + 0.5),
+      );
+      if (dist <= 12) {
+        state.promptedHeart = true;
+        say('Feed the Heart (E) — +12 integrity, +1 shield.', 3.6);
+        sound('glimmer');
+      }
+    }
+  }
 
   /** R3: the nearest undug relic inside eight blocks, announced once. */
   function checkRelicHints() {
@@ -772,6 +812,20 @@ export function createGame(seed) {
   }
 
   function updateStorm(dt) {
+    // R4: one warning ten seconds before the front opens, counting the rim blocks already braced.
+    if (state.day === STORM.day && state.dayClock >= STORM.start - 10
+      && state.dayClock < STORM.start && !state.stormWarned) {
+      state.stormWarned = true;
+      const rim = world.rimBlocks(rimBuffer);
+      const total = rim.length / 3;
+      const braces = keystonePositions();
+      const anchors = skyAnchorPositions();
+      let guarded = 0;
+      for (let i = 0; i < total; i += 1) {
+        if (isBraced(rim[i * 3], rim[i * 3 + 1], rim[i * 3 + 2], braces, anchors)) guarded += 1;
+      }
+      say(`Storm in 10s — ${guarded} of ${total} rim blocks braced.`, 4.5);
+    }
     const inWindow = state.day === STORM.day
       && state.dayClock >= STORM.start && state.dayClock < STORM.end;
     let storm = 0;
@@ -908,6 +962,7 @@ export function createGame(seed) {
 
     checkShards();
     checkRelicHints();
+    checkPrompts();
     updateHeart(dt);
     growTrees(dt);
     updateMites(dt);

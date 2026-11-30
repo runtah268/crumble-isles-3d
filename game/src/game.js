@@ -15,7 +15,7 @@ import {
 import { createWorld } from './world.js';
 import { aimAt, blockIntersectsPlayer, createPlayer, raycastBlock, updatePlayer } from './player.js';
 import {
-  createParticles, spawnBurst, spawnFall, spawnMiteBurst, spawnRain, updateParticles,
+  createParticles, spawnBolt, spawnBurst, spawnFall, spawnMiteBurst, spawnRain, updateParticles,
 } from './particles.js';
 import { mulberry32 } from './random.js';
 
@@ -786,6 +786,8 @@ export function createGame(seed) {
     const z = rim[pickIndex + 2];
     if (world.get(x, y, z) === AIR) return;
     state.stormStrikes += 1;
+    // R4: every strike draws its own short jagged bolt, braced, shielded or not. Visual only.
+    spawnBolt(particles, x + 0.5, z + 0.5, y, { steps: 36, life: 0.3, size: 0.09 });
     const braces = keystonePositions();
     const anchors = skyAnchorPositions();
     if (isBraced(x, y, z, braces, anchors)) {

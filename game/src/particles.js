@@ -42,6 +42,41 @@ export function spawnMiteBurst(particles, x, y, z, brute = false) {
   }
 }
 
+/**
+ * R4: one short-lived jagged lightning column, ported from the staged storm scene so gameplay and the
+ * screenshot share their geometry. `steps` quads run from topY + 19.5 down to about topY + 1.2.
+ */
+export function spawnBolt(particles, x, z, topY, { steps = 36, life = 0.3, size = 0.09 } = {}) {
+  const knots = [
+    [0, 0.2], [0.14, -1.5], [0.28, 1.2], [0.43, -0.6],
+    [0.58, 1.7], [0.73, -0.9], [0.87, 0.8], [1, 0.1],
+  ];
+  const jag = (t) => {
+    for (let i = 1; i < knots.length; i += 1) {
+      if (t <= knots[i][0]) {
+        const [t0, o0] = knots[i - 1];
+        const [t1, o1] = knots[i];
+        return o0 + (o1 - o0) * ((t - t0) / (t1 - t0));
+      }
+    }
+    return 0;
+  };
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    particles.push({
+      x: x + jag(t) + (Math.random() - 0.5) * 0.06,
+      y: topY + 19.5 - t * 18.3,
+      z: z + jag(t * 0.83 + 0.07) * 0.7 + (Math.random() - 0.5) * 0.06,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life,
+      size: size + (i % 3) * 0.012,
+      color: i % 4 === 0 ? [0.8, 0.9, 1] : [1, 0.98, 0.9],
+    });
+  }
+}
+
 /** R3: a single rain streak for the day-three storm front. Purely visual, like every particle. */
 export function spawnRain(particles, x, y, z) {
   particles.push({

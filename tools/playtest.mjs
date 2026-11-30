@@ -364,6 +364,12 @@ check(stormGame.state.integrity < stormIntegrityBefore, 'unbraced strikes cost i
 check(stormGame.state.integrity > stormIntegrityBefore - 12,
   'the storm is survivable, not a wipe', `${(stormIntegrityBefore - stormGame.state.integrity).toFixed(2)} lost`);
 
+// R4: one more strike, measured at the particle buffer, must draw the live bolt (36 quads or more).
+const boltBefore = stormGame.particles.length;
+stormGame.stormStrike();
+const boltGain = stormGame.particles.length - boltBefore;
+check(boltGain >= 30, 'a live bolt lands with a strike', `+${boltGain} particles`);
+
 // ------------------------------------------------------------------ 10. an Ancient Relic
 const relicGame = createGame(8128);
 relicGame.reset(8128);

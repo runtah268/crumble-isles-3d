@@ -8,7 +8,7 @@ import {
   CANOPY, GLIMMER, HEARTWOOD, JUMP_PAD, KEYSTONE, PLANK, SEEDLING, SKY_ANCHOR, SOD,
 } from './blocks.js';
 import { PLAYER } from './config.js';
-import { spawnBurst, spawnFall } from './particles.js';
+import { spawnBolt, spawnBurst, spawnFall } from './particles.js';
 import { raycastBlock } from './player.js';
 
 function setBlock(game, x, y, z, id) {
@@ -436,37 +436,9 @@ export function stageShot(name, game) {
     const outNZ = outZ / outLen;
     const strikeX = sx + 0.5;
     const strikeZ = sz + 0.5;
-    // The bolt itself, caught at the instant it lands on the braced Anchor. A sharp piecewise path
-    // keeps it jagged, and enough overlapping quads keep the column unbroken. It goes in first so a
-    // crowded particle buffer can never clip it.
-    const knots = [
-      [0, 0.2], [0.14, -1.5], [0.28, 1.2], [0.43, -0.6],
-      [0.58, 1.7], [0.73, -0.9], [0.87, 0.8], [1, 0.1],
-    ];
-    const jag = (t) => {
-      for (let i = 1; i < knots.length; i += 1) {
-        if (t <= knots[i][0]) {
-          const [t0, o0] = knots[i - 1];
-          const [t1, o1] = knots[i];
-          return o0 + (o1 - o0) * ((t - t0) / (t1 - t0));
-        }
-      }
-      return 0;
-    };
-    for (let i = 0; i <= 140; i += 1) {
-      const t = i / 140;
-      game.particles.push({
-        x: strikeX + jag(t) + (Math.random() - 0.5) * 0.06,
-        y: stop + 19.5 - t * 18.3,
-        z: strikeZ + jag(t * 0.83 + 0.07) * 0.7 + (Math.random() - 0.5) * 0.06,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        life: 99,
-        size: 0.055 + (i % 3) * 0.012,
-        color: i % 4 === 0 ? [0.8, 0.9, 1] : [1, 0.98, 0.9],
-      });
-    }
+    // The bolt itself, caught at the instant it lands on the braced Anchor. It goes in first so a
+    // crowded particle buffer can never clip it, and it uses the same helper gameplay calls.
+    spawnBolt(game.particles, strikeX, strikeZ, stop, { steps: 140, life: 99, size: 0.055 });
     // Two short forks peeling off the main channel.
     for (const [start, dir] of [[0.34, 1], [0.6, -1]]) {
       for (let i = 1; i <= 12; i += 1) {

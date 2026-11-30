@@ -105,15 +105,16 @@ function paint(name, seed) {
       set(x, y + 1, rgb(0xb87a28));
     }
   } else if (name === 'glimmer') {
-    const base = rgb(0x2b5f6e);
+    // R4: warm gold instead of teal-dark, so the isle's rich belly reads at a glance.
+    const base = rgb(0x6b4a1f);
     for (let y = 0; y < ART; y += 1) for (let x = 0; x < ART; x += 1) set(x, y, jitter(base, 22));
     for (let i = 0; i < 5; i += 1) {
       const cx = 5 + Math.floor(rng() * 22);
       const cy = 5 + Math.floor(rng() * 22);
       const len = 4 + Math.floor(rng() * 4);
       for (let s = 0; s < len; s += 1) {
-        set(cx + s, cy + s, rgb(0x7ff3f0));
-        set(cx + s + 1, cy + s, rgb(0x3fc4cf));
+        set(cx + s, cy + s, rgb(0xffd27a));
+        set(cx + s + 1, cy + s, rgb(0xd8a445));
       }
     }
   } else if (name === 'keystone') {

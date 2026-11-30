@@ -316,6 +316,13 @@ export function stageShot(name, game) {
       for (let y = 0; y <= top; y += 1) if (game.world.get(x, y, z) !== 0) return y;
       return -1;
     };
+    // R4: a wider seam (up to twelve blocks) so the belly reads as a rich face, not one small patch.
+    // The extra offsets are tried first and the scan falls back to the six-block shape if the belly
+    // there is not flat enough, so this scene can never fail to stage.
+    const seam = [
+      [0, 0], [1, 0], [0, 1], [1, 1], [-1, 1], [1, -1],
+      [2, 0], [2, 1], [-1, 0], [0, -1], [1, 2], [2, -1],
+    ];
     let pick = null;
     for (let z = 8; z < game.world.D - 8 && !pick; z += 1) {
       for (let x = 8; x < game.world.W - 8 && !pick; x += 1) {
@@ -323,14 +330,17 @@ export function stageShot(name, game) {
         if (radius < 8 || radius > 14) continue;
         const low = lowAt(x, z);
         if (low < 5 || low > 14) continue;
-        const patch = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1], [1, -1]];
-        let flat = true;
-        for (const [ox, oz] of patch) {
-          const l = lowAt(x + ox, z + oz);
-          if (l < 0 || Math.abs(l - low) > 1) { flat = false; break; }
+        for (const size of [12, 10, 6]) {
+          const patch = seam.slice(0, size);
+          let flat = true;
+          for (const [ox, oz] of patch) {
+            const l = lowAt(x + ox, z + oz);
+            if (l < 0 || Math.abs(l - low) > 1) { flat = false; break; }
+          }
+          if (!flat) continue;
+          pick = { x, z, low, patch: patch.map(([ox, oz]) => [x + ox, lowAt(x + ox, z + oz), z + oz]) };
+          break;
         }
-        if (!flat) continue;
-        pick = { x, z, low, patch: patch.map(([ox, oz]) => [x + ox, lowAt(x + ox, z + oz), z + oz]) };
       }
     }
     if (pick) {
@@ -344,9 +354,11 @@ export function stageShot(name, game) {
       game.player.onGround = true;
       // The whole belly patch is Glimmer, so the underside glows across the frame.
       for (const [x, y, z] of pick.patch) setBlock(game, x, y, z, GLIMMER);
-      // Sparks hanging off the underside, thickest at the seam the camera is pointed at.
+      // Sparks hanging off the underside, thickest at the seam the camera is pointed at. Every third
+      // spark is gold and a little larger, so the warm glints break up the cyan.
       for (let i = 0; i < 40; i += 1) {
         const [x, y, z] = pick.patch[i % pick.patch.length];
+        const gold = i % 3 === 0;
         game.particles.push({
           x: x + 0.15 + Math.random() * 0.7,
           y: y - 0.05 - Math.random() * 0.4,
@@ -355,8 +367,8 @@ export function stageShot(name, game) {
           vy: 0,
           vz: 0,
           life: 99,
-          size: 0.018 + Math.random() * 0.026,
-          color: i % 4 === 0 ? [0.86, 1, 1] : [0.36, 0.9, 0.95],
+          size: gold ? 0.03 + Math.random() * 0.03 : 0.018 + Math.random() * 0.026,
+          color: gold ? [1, 0.85, 0.4] : i % 4 === 0 ? [0.86, 1, 1] : [0.36, 0.9, 0.95],
         });
       }
       game.state.message = "Flipped — triple Glimmer on the isle's belly.";

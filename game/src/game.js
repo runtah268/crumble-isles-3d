@@ -261,6 +261,9 @@ export function createGame(seed) {
     if (state.flipped && (id === GLIMMER || id === OCHRE)) {
       state.inventory[GLIMMER] = (state.inventory[GLIMMER] ?? 0) + 2;
       addIntegrity(-INTEGRITY.mine);
+      // R4: a gold spark burst whenever belly Glimmer comes loose. Purely visual; RELIC is the
+      // existing gold colour, so no new palette entry is needed.
+      spawnBurst(particles, x, y, z, RELIC, 6, 1.6);
       state.bellyMined += 1;
       if (!state.bellySeen) {
         state.bellySeen = true;

@@ -62,7 +62,7 @@ export const BLOCKS = {
   },
   [GLIMMER]: {
     id: GLIMMER, name: 'Glimmer', solid: true, targetable: true, decays: true, give: GLIMMER,
-    color: [0.36, 0.85, 0.86], tiles: { top: T.glimmer, side: T.glimmer, bottom: T.glimmer },
+    color: [1.0, 0.8, 0.3], tiles: { top: T.glimmer, side: T.glimmer, bottom: T.glimmer },
   },
   [KEYSTONE]: {
     id: KEYSTONE, name: 'Keystone', solid: true, targetable: true, decays: false, give: KEYSTONE,

@@ -91,7 +91,15 @@ window.addEventListener('keydown', (event) => {
 
 function skyState() {
   const state = game.state;
-  return { night: state.night ?? 0, swarm: state.swarm ? 1 : 0, storm: state.storm ?? 0 };
+  // R4: the first six seconds of play (and the won frame, which sits at dayClock 0) are golden dawn.
+  const dawn = (state.mode === 'play' || state.mode === 'won')
+    ? Math.max(0, 1 - (state.dayClock ?? 99) / 6) : 0;
+  return {
+    night: state.night ?? 0,
+    swarm: state.swarm ? 1 : 0,
+    storm: state.storm ?? 0,
+    dawn,
+  };
 }
 
 function playCamera(time) {

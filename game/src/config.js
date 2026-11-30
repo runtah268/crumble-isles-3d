@@ -167,6 +167,15 @@ export const SWARM_PALETTE = {
   fog: [0.2, 0.05, 0.07],
 };
 
+// R4: golden dawn, mixed in last for the first six seconds of a day. The won shot opens on it.
+export const DAWN_PALETTE = {
+  zenith: [0.42, 0.32, 0.52],
+  sky: [0.98, 0.62, 0.38],
+  horizon: [1.0, 0.78, 0.42],
+  void: [0.10, 0.06, 0.12],
+  fog: [0.85, 0.55, 0.35],
+};
+
 // R3: the storm front's own palette, mixed in last so a daytime storm reads as a bruise on the sky.
 export const STORM_PALETTE = {
   zenith: [0.05, 0.06, 0.10],

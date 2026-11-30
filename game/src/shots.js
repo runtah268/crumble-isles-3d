@@ -617,6 +617,28 @@ export function stageShot(name, game) {
     growTree(game, 27, 36, 5);
     growTree(game, 38, 28, 4);
     setBlock(game, 42, game.world.topAt(42, 40) + 1, 40, SKY_ANCHOR);
+    // R4: a plank walkway running off the southern rim toward the camera, one Keystone holding the
+    // middle of the span and the far end already dropping into the void. The won camera is unchanged.
+    const bridgeX = 20;
+    let bridgeRim = -1;
+    for (let z = 32; z < game.world.D - 1; z += 1) {
+      if (game.world.topAt(bridgeX, z) >= 0) bridgeRim = z;
+    }
+    if (bridgeRim >= 0) {
+      const deck = game.world.topAt(bridgeX, bridgeRim);
+      for (let i = 1; i <= 9; i += 1) {
+        const z = bridgeRim + i;
+        if (z < game.world.D && game.world.get(bridgeX, deck, z) === 0) {
+          setBlock(game, bridgeX, deck, z, PLANK);
+        }
+      }
+      setBlock(game, bridgeX, deck, bridgeRim + 5, KEYSTONE);
+      setBlock(game, bridgeX, deck, bridgeRim + 8, 0);
+      setBlock(game, bridgeX, deck, bridgeRim + 9, 0);
+      for (let i = 0; i < 6; i += 1) {
+        spawnFall(game.particles, bridgeX, deck - i * 0.4, bridgeRim + 9, PLANK);
+      }
+    }
     // Stand the camera near the Heart's shaft so the core reads in the world behind the stats.
     if (game.world.heart) {
       const h = game.world.heart;

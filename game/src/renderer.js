@@ -2,7 +2,7 @@
 // draws the gradient sky (fading to night, and to red on a swarm night), the isle's chunk meshes,
 // a drifting cloud layer, the targeted block's wireframe, blocky debris and the glowing Mites, drawn
 // last so the isle and clouds can never hide one through the night.
-import { CHUNK, NIGHT_PALETTE, PALETTE, STORM_PALETTE, SWARM_PALETTE } from './config.js';
+import { CHUNK, DAWN_PALETTE, NIGHT_PALETTE, PALETTE, STORM_PALETTE, SWARM_PALETTE } from './config.js';
 import { buildChunkMesh } from './mesher.js';
 import { buildCloudMesh, cloudTint } from './clouds.js';
 import { makeAtlas } from './textures.js';
@@ -166,16 +166,20 @@ function skyColors(sky) {
   const swarm = night * Math.max(0, Math.min(1, sky?.swarm ?? 0));
   // R3: the storm front is mixed in last, over whatever the day or night palette is doing.
   const storm = Math.max(0, Math.min(1, sky?.storm ?? 0));
+  // R4: golden dawn is mixed over everything else, for the first seconds of a day.
+  const dawn = Math.max(0, Math.min(1, sky?.dawn ?? 0));
   const out = {};
   for (const key of ['zenith', 'sky', 'horizon', 'void', 'fog']) {
     const base = PALETTE[key];
     const dusk = NIGHT_PALETTE[key];
     const red = SWARM_PALETTE[key];
     const grey = STORM_PALETTE[key];
-    out[key] = mixColor(mixColor(mixColor(base, dusk, night), red, swarm), grey, storm);
+    const gold = DAWN_PALETTE[key];
+    out[key] = mixColor(mixColor(mixColor(mixColor(base, dusk, night), red, swarm), grey, storm), gold, dawn);
   }
   out.night = night;
   out.storm = storm;
+  out.dawn = dawn;
   return out;
 }
 const SKY_SUN = (() => {
